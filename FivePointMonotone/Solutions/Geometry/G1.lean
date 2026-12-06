@@ -1,4 +1,4 @@
-import FivePointMonotone.TaskStatements.Geometry
+import FivePointMonotone.Solutions.Geometry.G13
 import FivePointMonotone.Solutions.Foundation.F1
 import Mathlib.Analysis.Convex.Deriv
 import Mathlib.Analysis.Calculus.Deriv.Slope
@@ -18,13 +18,13 @@ private lemma ip_symm (X : Config) (i j : Vertex) : ip X i j = ip X j i :=
   dotProduct_comm (X i) (X j)
 
 /-- Pairing with the differences from the last vertex detects each coefficient. -/
-private lemma not_simplex {X : Config} (hx : OnSphere X) :
-    ∃ i j, i ≠ j ∧ ip X i j ≠ -1 / 4 := by
+private lemma not_simplex {X : Config} (hx : OnSphere X) {t : ℝ} (ht : t < 1) :
+    ∃ i j, i ≠ j ∧ ip X i j ≠ t := by
   by_contra! h
   have hi : LinearIndependent ℝ (fun i : Fin 4 => X i.castSucc) := by
     refine Fintype.linearIndependent_iff.mpr fun c hc k => ?_
     let y := X k.castSucc - X (Fin.last 4)
-    have he (i : Fin 4) : X i.castSucc ⬝ᵥ y = if i = k then 5 / 4 else 0 := by
+    have he (i : Fin 4) : X i.castSucc ⬝ᵥ y = if i = k then 1 - t else 0 := by
       unfold y
       rw [dotProduct_sub]
       change ip X i.castSucc k.castSucc - ip X i.castSucc (Fin.last 4) = _
@@ -32,10 +32,9 @@ private lemma not_simplex {X : Config} (hx : OnSphere X) :
       by_cases hik : i = k
       · subst i
         rw [ite_eq_left rfl, show ip X k.castSucc k.castSucc = 1 from hx _]
-        norm_num
       · rw [ite_eq_right hik, h _ _ (by simpa using hik), sub_self]
     have hh := congrArg (fun z : Point => z ⬝ᵥ y) hc
-    simp [sum_dotProduct, smul_dotProduct, he] at hh
+    simp [sum_dotProduct, smul_dotProduct, he, (sub_pos.mpr ht).ne'] at hh
     exact hh
   have hd := hi.fintype_card_le_finrank
   norm_num [Point, Module.finrank_pi] at hd
@@ -70,7 +69,7 @@ private lemma positive_sum {f : ℝ → ℝ} {X : Config} (hx : Valid X)
     · norm_num [g, ht]
     · exact (hpos i j (mem_erase.mp hj).1.symm ht).le
   have hg : 0 < ∑ i, ∑ j ∈ univ.erase i, g i j := by
-    obtain ⟨i,j,hij,ht⟩ := not_simplex hx.1
+    obtain ⟨i,j,hij,ht⟩ := not_simplex hx.1 (by norm_num : (-1 / 4 : ℝ) < 1)
     exact sum_pos' (fun k _ => sum_nonneg (hnn k))
       ⟨i, mem_univ _, sum_pos' (hnn i) ⟨j, mem_erase.mpr ⟨hij.symm, mem_univ _⟩,
         hpos i j hij ht⟩⟩
@@ -201,12 +200,10 @@ private lemma energy_deriv {f : ℝ → ℝ} {X : Config} (hf : SmoothAtEdges f 
   ring
 
 private lemma full_span {f : ℝ → ℝ} {X : Config} (hm : IsLocalSphereMinimizer f X)
-    (hs : SmoothAtEdges f X) (hf : StrictAnalytic f) : FullSpan X := by
+    (hs : SmoothAtEdges f X) {v : Weights} (hv : stressQuadratic f X v < 0) : FullSpan X := by
   by_contra h
   obtain ⟨n, hq, hn⟩ := normal h
   let q := n ⬝ᵥ n
-  obtain ⟨a,b,hv⟩ := negativePair hm.1 hf hs
-  let v : Weights := fun k => (if k = a then 1 else 0) - (if k = b then 1 else 0)
   let Y : ℝ → Config := fun s i => scale q (v i) s • X i + (Real.sqrt s * v i) • n
   let E := fun s => ∑ e ∈ pairs, f (edge (ip X e.1 e.2) q (v e.1) (v e.2) s)
   have h0 : Y 0 = X := by ext i k; simp [Y, scale]
@@ -254,7 +251,100 @@ theorem g1 : StationaryRank where
   negativeStress _ _ hx hf hs _ := by
     obtain ⟨i,j,hij⟩ := negativePair hx hf hs
     exact ⟨_, hij⟩
-  rank _ _ := full_span
+  rank _ _ hm hs hf := by
+    obtain ⟨_,_,hv⟩ := negativePair hm.1 hf hs
+    exact full_span hm hs hv
+
+/-- At a stationary configuration *every* coordinate difference is nonpositive.
+Equality means the two vertices see each other vertex at the same distance. -/
+theorem stationaryPair {f : ℝ → ℝ} {X : Config} (hx : Valid X)
+    (hc : StrictConvexOn ℝ physicalInterval f)
+    (hs : ∀ i j, i ≠ j → DifferentiableAt ℝ f (ip X i j)) (hb : TangentBalance f X)
+    (i k : Vertex) (hik : i ≠ k) :
+    let v : Weights := fun j => (if j = i then 1 else 0) - (if j = k then 1 else 0)
+    stressQuadratic f X v ≤ 0 ∧ (stressQuadratic f X v = 0 ↔
+      ∀ j, j ≠ i → j ≠ k → ip X j i = ip X j k) := by
+  dsimp only
+  rw [difference]
+  let g := fun j => (stress f X j i - stress f X j k) * (ip X j i - ip X j k)
+  let S := (univ.erase i).erase k
+  have hg : ∑ j, g j = 0 := by
+    have h (a : Vertex) : ∑ j, stress f X j a * (ip X j i - ip X j k) = 0 := by
+      have hcol := g13.stressKernel f X hx.1 hb a
+      have hdot := congrArg (fun z : Point => z ⬝ᵥ (X i - X k)) hcol
+      simp only [weightedSum, sum_dotProduct, smul_dotProduct, zero_dotProduct] at hdot
+      simp only [dotProduct_sub] at hdot
+      exact hdot
+    simp only [g, sub_mul, sum_sub_distrib, h]
+    ring
+  have key : (1 - ip X i k) *
+      (stress f X i i - stress f X k i - (stress f X i k - stress f X k k)) =
+      -(∑ j ∈ S, g j) := by
+    rw [← sum_erase_add _ g (mem_univ i),
+      ← sum_erase_add _ g (mem_erase.mpr ⟨hik.symm,mem_univ k⟩)] at hg
+    have h' : (∑ j ∈ S, g j) + g k + g i = 0 := hg
+    have hii : ip X i i = 1 := hx.1 i
+    have hkk : ip X k k = 1 := hx.1 k
+    rw [eq_neg_iff_add_eq_zero]
+    calc
+      _ = (∑ j ∈ S, g j) + g k + g i := by
+        conv => rhs; arg 1; arg 2; unfold g
+        conv => rhs; arg 2; unfold g
+        rw [hii,hkk,ip_symm X k i]
+        ring
+      _ = 0 := h'
+  have pos (j : Vertex) (hj : j ∈ S) (hne : ip X j i ≠ ip X j k) : 0 < g j := by
+    obtain ⟨hjk,hji⟩ := mem_erase.mp hj
+    have hi := (mem_erase.mp hji).1
+    have a := Foundation.f1.bounds X hx j i hi
+    have b := Foundation.f1.bounds X hx j k hjk
+    have da := hs j i hi
+    have db := hs j k hjk
+    simp only [g, stress, hi, hjk, ↓reduceIte, force]
+    rcases lt_or_gt_of_ne hne with h | h
+    · exact mul_pos_of_neg_of_neg
+        (sub_neg.mpr ((hc.deriv_lt_slope a b h da).trans (hc.slope_lt_deriv a b h db)))
+        (sub_neg.mpr h)
+    · exact mul_pos
+        (sub_pos.mpr ((hc.deriv_lt_slope b a h db).trans (hc.slope_lt_deriv b a h da)))
+        (sub_pos.mpr h)
+  have nn (j) (hj : j ∈ S) : 0 ≤ g j := by
+    by_cases he : ip X j i = ip X j k
+    · simp [g,he]
+    · exact (pos j hj he).le
+  have hp := sub_pos.mpr (Foundation.f1.bounds X hx i k hik).2
+  refine ⟨nonpos_of_mul_nonpos_right (key.trans_le (neg_nonpos.mpr (sum_nonneg nn))) hp, ?_⟩
+  rw [← mul_eq_zero_iff_left hp.ne', key, neg_eq_zero, sum_eq_zero_iff_of_nonneg nn]
+  simp only [S, mem_erase, mem_univ, and_true]
+  constructor
+  · intro h j hji hjk
+    exact by_contra fun he => (pos j (mem_erase.mpr ⟨hjk,mem_erase.mpr ⟨hji,mem_univ _⟩⟩)
+      he).ne (h j ⟨hjk,hji⟩).symm
+  · rintro h j ⟨hjk,hji⟩
+    simp [g,h j hji hjk]
+
+private lemma negative_balanced {f : ℝ → ℝ} {X : Config} (hx : Valid X)
+    (hf : StrictAnalytic f) (hs : SmoothAtEdges f X) (hb : TangentBalance f X) :
+    ∃ v, stressQuadratic f X v < 0 := by
+  by_contra! hn
+  have same (j i k : Vertex) (hji : j ≠ i) (hjk : j ≠ k) : ip X j i = ip X j k := by
+    by_cases hik : i = k
+    · rw [hik]
+    obtain ⟨h,e⟩ := stationaryPair hx hf.2.2.2.1
+      (fun a b h => (hs a b h).1.differentiableAt (by norm_num)) hb i k hik
+    exact e.mp (le_antisymm h (hn _)) j hji hjk
+  obtain ⟨i,j,hij,hne⟩ := not_simplex hx.1 (Foundation.f1.bounds X hx 0 1 (by decide)).2
+  apply hne
+  by_cases hi : i = 0
+  · subst i
+    exact same 0 j 1 hij (by decide)
+  rw [same i j 0 hij hi, ip_symm X i 0, same 0 i 1 (Ne.symm hi) (by decide)]
+
+theorem g1_balance : StationaryRank where
+  negativeStress _ _ := negative_balanced
+  rank f X hm hs hf := by
+    obtain ⟨_,hv⟩ := negative_balanced hm.1 hf hs (g13.balance f X hm hs)
+    exact full_span hm hs hv
 
 end
 end FivePointMonotone.Solutions.Geometry
