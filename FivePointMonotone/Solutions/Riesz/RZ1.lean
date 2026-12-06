@@ -348,17 +348,24 @@ theorem localMirror {f : ℝ → ℝ} {X : Config} (hl : IsLocalSphereMinimizer 
   obtain ⟨D⟩ := Geometry.g2.existsData _ _ hf hl.1 hr hs hb
   exact scaledForceMirror hl.1 hs hm D
 
+/-- Regularity used both for the mirror argument and for the centered
+triangle comparison, including configurations with an antipodal pair. -/
+theorem rieszRegularity {p : ℝ} (hp : 0 < p) :
+    StrictAnalytic (normalizedPotential p) ∧
+      ∀ X : Config, Valid X → SmoothAtEdges (normalizedPotential p) X := by
+  refine ⟨riesz_strict hp,?_⟩
+  intro X hX i j hij
+  have ht := (Foundation.f1.bounds X hX i j hij).2
+  refine ⟨riesz_smooth p 2 ht,?_⟩
+  rw [(riesz_deriv p ht).deriv]
+  exact mul_pos hp (Real.rpow_pos_of_pos (sub_pos.mpr ht) _)
+
 theorem rz1 : MirrorReduction := by
   intro p hp X hmin
   have hl : IsLocalSphereMinimizer (normalizedPotential p) X :=
     ⟨hmin.1,Eventually.of_forall hmin.2⟩
-  have hs : SmoothAtEdges (normalizedPotential p) X := by
-    intro i j hij
-    have ht := (Foundation.f1.bounds X hmin.1 i j hij).2
-    refine ⟨riesz_smooth p 2 ht,?_⟩
-    rw [(riesz_deriv p ht).deriv]
-    exact mul_pos hp (Real.rpow_pos_of_pos (sub_pos.mpr ht) _)
-  exact localMirror hl (riesz_strict hp) hs (scaled_mono hp)
+  obtain ⟨hf,hs⟩ := rieszRegularity hp
+  exact localMirror hl hf (hs X hmin.1) (scaled_mono hp)
 
 end
 end FivePointMonotone.Solutions.Riesz
