@@ -471,20 +471,32 @@ private lemma count_map_nodes {nodes : List ℝ} (hn : nodes.Pairwise (· < ·))
         · exact (List.pairwise_iff_getElem.mp hn _ _ ha hb' hb).ne'
       rw [List.count_cons_of_ne hne,List.count_cons_of_ne he,h]
 
-theorem rz12 : HermiteRemainderOn := by
-  intro f U l r nodes order hU _hlr hsub hf hn ho hlen hb
-  let jets := nodes.map fun t => (List.range order.length).map fun j =>
-    (deriv^[j] f) t / (j.factorial : ℝ)
+/-- Only the jets actually requested by a repeated block have to be
+present. In particular, different nodes may have rows of different lengths. -/
+theorem hermiteWithJets (f : ℝ → ℝ) (U : Set ℝ) (l r : ℝ)
+    (nodes : List ℝ) (jets : List (List ℝ)) (order : List ℕ)
+    (hU : IsOpen U) (hsub : Icc l r ⊆ U) (hf : ContDiffOn ℝ ∞ f U)
+    (hn : nodes.Pairwise (· < ·)) (ho : order.Pairwise (· ≤ ·)) (hlen : 0 < order.length)
+    (hb : ∀ i ∈ order, i < nodes.length ∧ nodes[i]?.getD 0 ∈ Icc l r)
+    (hjets : ∀ i ∈ order, ∀ j < order.count i,
+      (jets[i]?.getD [])[j]?.getD 0 = (deriv^[j] f) (nodes[i]?.getD 0) / (j.factorial : ℝ)) :
+    let H := hermite nodes jets order
+    H.natDegree < order.length ∧
+      (∀ i ∈ order, ∀ j < order.count i,
+        ((derivative^[j]) H).eval (nodes[i]?.getD 0) =
+          (deriv^[j] f) (nodes[i]?.getD 0)) ∧
+      ∀ x ∈ Icc l r, ∃ ξ ∈ Icc l r,
+        f x - H.eval x =
+          ((deriv^[order.length] f) ξ / (order.length.factorial : ℝ)) *
+            (order.map fun i => x - nodes[i]?.getD 0).prod := by
   let T : Table := ⟨nodes,jets,order⟩
   let H := hermite nodes jets order
   have hdeg : H.natDegree < order.length := T.degree_bound hlen
   have bounds (i) (hi : i ∈ order) := (hb i hi).1
   have interp (i : ℕ) (hi : i ∈ order) (j : ℕ) (hj : j < order.count i) :
       (derivative^[j] H).eval (valAt nodes i) = (deriv^[j] f) (valAt nodes i) := by
-    have hjet : T.jet i j = (deriv^[j] f) (valAt nodes i) / (j.factorial : ℝ) := by
-      have hj' := hj.trans_le List.count_le_length
-      simp only [Table.jet,T,jets,valAt,List.getElem?_map,List.getElem?_eq_getElem (bounds i hi),
-        Option.map_some,Option.getD_some,List.getElem?_range hj']
+    have hjet : T.jet i j = (deriv^[j] f) (valAt nodes i) / (j.factorial : ℝ) :=
+      hjets i hi j hj
     rw [eval_derivatives,T.jets_eq ho hn bounds i hi j hj,hjet,mul_div_cancel₀ _ (by positivity)]
   refine ⟨hdeg,interp,fun x hx => ?_⟩
   let s := order.map (valAt nodes)
@@ -501,6 +513,14 @@ theorem rz12 : HermiteRemainderOn := by
   have h := remainder hU hsub hf s hs' H (by rwa [hs]) he x hx
   rw [hs] at h
   simpa only [s,List.map_map,Function.comp_def,valAt] using h
+
+theorem rz12 : HermiteRemainderOn := by
+  intro f U l r nodes order hU _hlr hsub hf hn ho hlen hb jets
+  apply hermiteWithJets f U l r nodes jets order hU hsub hf hn ho hlen hb
+  intro i hi j hj
+  have hj' := hj.trans_le List.count_le_length
+  simp only [jets,List.getElem?_map,List.getElem?_eq_getElem (hb i hi).1,
+    Option.map_some,Option.getD_some,List.getElem?_range hj']
 
 end
 end FivePointMonotone.Solutions.Riesz
