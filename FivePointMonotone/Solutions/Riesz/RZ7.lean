@@ -300,38 +300,51 @@ lemma deep_deriv {p y : ℝ} (hp : 8 ≤ p) (hy : 2/7 ≤ y) (hy' : y ≤ 1/2) :
   simp only [Pi.neg_apply]
   linarith only [deep_decay hp hy hy']
 
-lemma comparison {p a y : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a)
-    (hy : 2/7 ≤ y) (hy' : y ≤ 1/2) :
-    squareEnergy p a+1/40+44/15*(1/2-y)^2 < 6+deep y p := by
+/-- The two comparisons share the diagonal data and the entropy bound. -/
+lemma diagonal : ∃ C : ℝ → ℝ, ∀ t : ℝ, 8 ≤ t →
+    (∀ a, OptimalDepth t a → squareEnergy t a = C t) ∧
+    (∀ x ∈ Icc (0:ℝ) (1/2), C t ≤ squareEnergy t x) ∧
+    DifferentiableAt ℝ C t ∧
+    ∃ a, OptimalDepth t a ∧ 16/15 ≤ t*a ∧ C t = 2*(1+a)^(1-t)/a ∧
+      2*a*(1+a)^(-t) ≤ -deriv C t := by
   obtain ⟨s,_,hs,hm,h⟩ := rz3
   let C := fun t => squareEnergy t (s t)
   have h₈ := h 8 (by norm_num)
+  refine ⟨C,?_⟩
+  intro t ht
+  have ht₀ : 0 < t := by linarith
+  obtain ⟨hz,_,_,he,_,hl⟩ := h t ht₀
+  have hst := hs.differentiableAt (Ioi_mem_nhds ht₀)
+  have hs₁ : 0 < 1+s t := by linarith [hz.1]
+  have hs₂ : 0 < 1-(s t)^2 := by nlinarith [hz.1,hz.2.1]
+  have hs₃ : 0 < 1-s t*s t := by nlinarith
+  have hs₄ : 0 < 2*(1-(s t)^2) := by linarith
+  have hc : DifferentiableAt ℝ C t := by
+    unfold C squareEnergy planarEnergy latitudeTerm
+    simp only [Real.rpow_eq_pow]
+    fun_prop (disch := first | exact hs₁.ne' | exact hs₄.ne' | exact hs₃.ne')
+  have hpa : 16/15 ≤ t*s t := by
+    have hr : 2/15 < s 8 := root_lower h₈.1
+    have hm' : 8*s 8 ≤ t*s t := hm.monotoneOn (by norm_num : (8:ℝ) ∈ Ioi 0) ht₀ ht
+    linarith
+  refine ⟨fun a ha => ?_,fun x hx => ((h t ht₀).2.2.2.2.1 x hx).1,hc,s t,hz,hpa,he,loss hz hc he hl⟩
+  rw [(h t ht₀).2.1 a ha]
+
+lemma comparison {p a y : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a)
+    (hy : 2/7 ≤ y) (hy' : y ≤ 1/2) :
+    squareEnergy p a+1/40+44/15*(1/2-y)^2 < 6+deep y p := by
+  obtain ⟨C,hC⟩ := diagonal
   have hi : MonotoneOn (fun t => deep y t-C t) (Ici 8) := by
     apply increasing (convex_Ici _)
     intro t ht
     change 8 ≤ t at ht
-    have ht₀ : 0 < t := by linarith
-    obtain ⟨hz,_,_,he,_,hl⟩ := h t ht₀
-    have hst := hs.differentiableAt (Ioi_mem_nhds ht₀)
-    have hs₁ : 0 < 1+s t := by linarith [hz.1]
-    have hs₂ : 0 < 1-(s t)^2 := by nlinarith [hz.1,hz.2.1]
-    have hs₃ : 0 < 1-s t*s t := by nlinarith
-    have hs₄ : 0 < 2*(1-(s t)^2) := by linarith
-    have hc : DifferentiableAt ℝ C t := by
-      unfold C squareEnergy planarEnergy latitudeTerm
-      simp only [Real.rpow_eq_pow]
-      fun_prop (disch := first | exact hs₁.ne' | exact hs₄.ne' | exact hs₃.ne')
-    have hpa : 16/15 ≤ t*s t := by
-      have hr : 2/15 < s 8 := root_lower h₈.1
-      have hm' : 8*s 8 ≤ t*s t := hm.monotoneOn (by norm_num : (8:ℝ) ∈ Ioi 0) ht₀ ht
-      linarith
-    have hbound := (square_decay ht hz hpa).trans (loss hz hc he hl)
+    obtain ⟨_,_,hc,z,hz,hpa,_,hl⟩ := hC t ht
+    have hbound := (square_decay ht hz hpa).trans hl
     obtain ⟨d,hd,hd'⟩ := deep_deriv ht hy hy'
     exact ⟨_,hd.sub hc.hasDerivAt,by linarith⟩
   have hdiff := hi (Set.mem_Ici.mpr (le_refl (8:ℝ))) (Set.mem_Ici.mpr hp) hp
-  have hmin : C 8 ≤ squareEnergy 8 (2/15) := (h₈.2.2.2.2.1 _ (by norm_num)).1
-  have he : squareEnergy p a = C p := by
-    rw [(h p (by linarith)).2.1 a ha]
+  have hmin : C 8 ≤ squareEnergy 8 (2/15) := (hC 8 le_rfl).2.1 _ (by norm_num)
+  have he := (hC p hp).1 a ha
   rw [he]
   simp only [deep] at hdiff ⊢
   have htr := trial
@@ -353,6 +366,302 @@ lemma rectangle {p a x y : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a) (hx : 0 �
   have hp₀ : 0 < p := by linarith
   have hu' : 0 ≤ p*x := by positivity
   linarith only [h,lower hp hx hy hxy hy' hu,positive_margin (v := 1/2-y) hu' hu]
+
+/-! Second proof of the rectangle bound. The three latitude terms give
+a uniformly convex exponential profile after subtracting their mean
+exponent. We can then interpolate in p between just three integers. -/
+
+lemma phi_second (t : ℝ) : 19/4 ≤ 2*exp t+4*exp (-2*t) := by
+  rw [neg_mul,exp_neg,two_mul t,exp_add]
+  have h := Real.exp_pos t
+  field_simp
+  linarith only [mul_nonneg (sq_nonneg (exp t-19/12))
+    (show 0 ≤ 8*exp t+19/3 by positivity)]
+
+lemma phi_lower {z : ℝ} (hz : 0 ≤ z) :
+    3+19/8*z^2 ≤ 2*exp z+exp (-2*z) := by
+  have h (t : ℝ) : HasDerivAt (fun x => exp (-2*x)) (exp (-2*t)*(-2)) t := by
+    simpa using ((hasDerivAt_id' t).const_mul (-2)).exp
+  let g (t : ℝ) := 2*exp t-2*exp (-2*t)-19/4*t
+  have hg : MonotoneOn g (Ici 0) := by
+    apply increasing (convex_Ici _)
+    intro t _
+    have hd := (((Real.hasDerivAt_exp t).const_mul 2).sub ((h t).const_mul 2)).sub
+      ((hasDerivAt_id' t).const_mul (19/4))
+    exact ⟨_,hd,by linarith only [phi_second t]⟩
+  let f (t : ℝ) := 2*exp t+exp (-2*t)-19/8*t^2
+  have hf : MonotoneOn f (Ici 0) := by
+    apply increasing (convex_Ici _)
+    intro t ht
+    have hd := (((Real.hasDerivAt_exp t).const_mul 2).add (h t)).sub
+      ((hasDerivAt_pow 2 t).const_mul (19/8))
+    have he := hg (Set.mem_Ici.mpr (le_refl 0)) ht ht
+    norm_num [g] at he
+    refine ⟨_,hd,?_⟩
+    norm_num
+    linarith only [he]
+  have he := hf (Set.mem_Ici.mpr (le_refl 0)) (Set.mem_Ici.mpr hz) hz
+  norm_num [f] at he
+  rw [neg_mul]
+  linarith
+
+lemma exp_minor_sq {t p : ℝ} (hp : 0 < p) (ht : 0 ≤ t) (hu : t < 1) :
+    exp (p*(t+t^2/2)) ≤ (1-t)^(-p) := by
+  have h₀ : 0 < 1-t := by linarith
+  have h₁ : t+t^2/2 < 2 := by nlinarith
+  have h₂ : t+t^2/2 ≤ -log (1-t) := by
+    rw [← Real.log_inv,Real.le_log_iff_exp_le (by positivity)]
+    apply (Real.exp_le_two_add_div_two_sub (by positivity) h₁).trans
+    rw [div_le_iff₀ (by linarith),inv_mul_eq_div,le_div_iff₀ h₀]
+    linarith only [show 0 ≤ t^3 by positivity]
+  rw [Real.rpow_def_of_pos h₀,Real.exp_le_exp]
+  linarith only [mul_le_mul_of_nonneg_left h₂ hp.le]
+
+def rateK (p : ℝ) := p*(16/9+551/567*p)
+def quadK (p : ℝ) := (2/3:ℝ)^p*rateK p
+
+lemma exp_pair {p v : ℝ} (hp : 8 ≤ p) (hv : 0 ≤ v) (hu : v ≤ 3/14) :
+    3+rateK p*v^2 ≤ 2*exp (p*(2*v/3+(2*v/3)^2/2))+exp (-(4*v*(1-v)/3)*p) := by
+  let a := 16/27*p*v^2
+  let z := p*(2*v/3-10*v^2/27)
+  have hp₀ : 0 < p := by linarith
+  have ha : 0 ≤ a := by unfold a; positivity
+  have hz : 0 ≤ z := mul_nonneg hp₀.le (by nlinarith)
+  have h := mul_le_mul (Real.add_one_le_exp a) (phi_lower hz) (by positivity) (exp_pos _).le
+  rw [mul_add (exp a),mul_left_comm (exp a) 2,← exp_add,← exp_add,
+    show a+z = p*(2*v/3+(2*v/3)^2/2) by unfold a z; ring,
+    show a+ -2*z = -(4*v*(1-v)/3)*p by unfold a z; ring] at h
+  apply le_trans _ h
+  have h₁ : 58/63 ≤ (1-5*v/9)^2*(1+128/27*v^2) := by
+    linarith only [sq_nonneg (v-1/7),sq_nonneg v,show 0 ≤ v^4 by positivity,
+      mul_le_mul_of_nonneg_right hu (sq_nonneg v)]
+  have h₂ : 58/63 ≤ (1-5*v/9)^2*(1+a) := by
+    apply h₁.trans
+    have hh : 1+128/27*v^2 ≤ 1+a := by
+      unfold a
+      linarith only [mul_le_mul_of_nonneg_right hp (sq_nonneg v)]
+    exact mul_le_mul_of_nonneg_left hh (sq_nonneg _)
+  have h₃ := mul_le_mul_of_nonneg_left h₂ (show 0 ≤ p^2*v^2 by positivity)
+  unfold rateK a z
+  unfold a at h₃
+  linarith only [h₃]
+
+/-- A quadratic latitude estimate valid for the entire half-line p ≥ 8. -/
+lemma latitude_quadratic {p y : ℝ} (hp : 8 ≤ p) (hy : 2/7 ≤ y) (hy' : y ≤ 1/2) :
+    3*(2/3:ℝ)^p+quadK p*(1/2-y)^2 ≤ latitudeTerm p y := by
+  let v := 1/2-y
+  have hv : 0 ≤ v := by unfold v; linarith
+  have hu : v ≤ 3/14 := by unfold v; linarith
+  have hp₀ : 0 < p := by linarith
+  have h₁ := exp_minor_sq hp₀ (show 0 ≤ 2*v/3 by positivity) (by linarith)
+  have h₂ := exp_minor hp₀ (show 0 < 1+4*v*(1-v)/3 by nlinarith)
+  have h₃ := (exp_pair hp hv hu).trans
+    (add_le_add (mul_le_mul_of_nonneg_left h₁ (by norm_num : (0:ℝ) ≤ 2)) h₂)
+  have he : (2/3:ℝ)^p = (3/2:ℝ)^(-p) := by
+    rw [Real.rpow_neg (by norm_num : (0:ℝ) ≤ 3/2),← Real.inv_rpow (by norm_num : (0:ℝ) ≤ 3/2)]
+    norm_num
+  have h := mul_le_mul_of_nonneg_left h₃ (show 0 ≤ (2/3:ℝ)^p by positivity)
+  rw [mul_add ((2/3:ℝ)^p) (2*_),mul_left_comm ((2/3:ℝ)^p) 2,he,
+    ← Real.mul_rpow (by norm_num : (0:ℝ) ≤ 3/2) (by linarith : 0 ≤ 1-2*v/3),
+    ← Real.mul_rpow (by norm_num : (0:ℝ) ≤ 3/2) (by nlinarith : 0 ≤ 1+4*v*(1-v)/3),
+    show 3/2*(1-2*v/3) = 1+y by unfold v; ring,
+    show 3/2*(1+4*v*(1-v)/3) = 2*(1-y^2) by unfold v; ring,← he] at h
+  change 3*(2/3:ℝ)^p+quadK p*v^2 ≤ 2*(1+y)^(-p)+(2*(1-y^2))^(-p)
+  unfold quadK
+  linarith only [h]
+
+lemma quadK_pos {p : ℝ} (hp : 0 < p) : 0 < quadK p := by
+  unfold quadK rateK
+  positivity
+
+lemma inv_quadK {p : ℝ} (hp : 0 < p) :
+    (quadK p)⁻¹ = exp (-(log (2/3)*p)-log p-log (16/9+551/567*p)) := by
+  rw [Real.exp_sub,Real.exp_sub,Real.exp_neg,← Real.rpow_def_of_pos (by norm_num : (0:ℝ) < 2/3),
+    Real.exp_log hp,Real.exp_log (by positivity)]
+  unfold quadK rateK
+  rw [mul_inv, mul_inv]
+  ring
+
+/-- The reciprocal of the latitude coefficient is log-convex. -/
+lemma interpolate {a b l r p : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a+b = 1)
+    (hl : 0 < l) (hr : 0 < r) (hp : 0 < p) (he : p = a*l+b*r) :
+    (quadK p)⁻¹ ≤ a*(quadK l)⁻¹+b*(quadK r)⁻¹ ∧ p⁻¹ ≤ a*l⁻¹+b*r⁻¹ := by
+  have hlc {x y : ℝ} (hx : 0 < x) (hy : 0 < y) :
+      a*log x+b*log y ≤ log (a*x+b*y) :=
+    strictConcaveOn_log_Ioi.concaveOn.2 hx hy ha hb hab
+  have hl₁ := hlc hl hr
+  rw [← he] at hl₁
+  have hl₂ := hlc (by positivity : 0 < 16/9+551/567*l) (by positivity : 0 < 16/9+551/567*r)
+  rw [show a*(16/9+551/567*l)+b*(16/9+551/567*r) = 16/9+551/567*p by
+    rw [he]; linarith only [hab]] at hl₂
+  have hm {x y z : ℝ} (h : z ≤ a*x+b*y) : exp z ≤ a*exp x+b*exp y := by
+    exact (Real.exp_le_exp.mpr h).trans
+      (convexOn_exp.2 (Set.mem_univ x) (Set.mem_univ y) ha hb hab)
+  constructor
+  · rw [inv_quadK hp,inv_quadK hl,inv_quadK hr]
+    apply hm
+    linarith only [hl₁,hl₂,congrArg (fun t => log (2/3)*t) he]
+  · have h := hm (show -log p ≤ a*(-log l)+b*(-log r) by linarith only [hl₁])
+    simpa only [exp_neg,exp_log hl,exp_log hr,exp_log hp] using h
+
+def score (l r p u : ℝ) :=
+  6-6097/1000+2^(-r)+3*(2/3:ℝ)^l*(1-5/12*(p-l))+
+    29/5*(1/8-p⁻¹)+(kappa-4*(quadK p)⁻¹)*u^2
+
+lemma interval {l r p u : ℝ} (hl : 0 < l) (hlr : l < r) (hp : l ≤ p) (hp' : p ≤ r)
+    (h₁ : 0 < score l r l u) (h₂ : 0 < score l r r u) : 0 < score l r p u := by
+  let a := (r-p)/(r-l)
+  let b := (p-l)/(r-l)
+  have hd := sub_pos.mpr hlr
+  have ha : 0 ≤ a := div_nonneg (sub_nonneg.mpr hp') hd.le
+  have hb : 0 ≤ b := div_nonneg (sub_nonneg.mpr hp) hd.le
+  have hab : a+b = 1 := by unfold a b; field_simp; ring
+  have he : p = a*l+b*r := by unfold a b; field_simp; ring
+  obtain ⟨hk,hi⟩ := interpolate ha hb hab hl (hl.trans hlr) (hl.trans_le hp) he
+  have hpos : 0 < a*score l r l u + b*score l r r u := by
+    rcases ha.eq_or_lt with h | h
+    · rw [← h,zero_mul,zero_add,show b = 1 by linarith,one_mul]
+      exact h₂
+    exact add_pos_of_pos_of_nonneg (mul_pos h h₁) (mul_nonneg hb h₂.le)
+  apply hpos.trans_le
+  unfold score
+  have h₃ : ∀ z : ℝ, a*z+b*z=z := fun z => by rw [← add_mul,hab,one_mul]
+  linarith only [hi,mul_le_mul_of_nonneg_right hk (sq_nonneg u),
+    h₃ (6-6097/1000+2^(-r)+3*(2/3:ℝ)^l*(1+5/12*l)+29/5*(1/8)+kappa*u^2),
+    congrArg (fun x => (2/3:ℝ)^l*x) he]
+
+lemma score_pos {u p : ℝ} (hu : 0 ≤ u) (hu' : u ≤ 8/29) (hp : 8 ≤ p) (hp' : p ≤ 11) :
+    ∃ l r : ℝ, 0 < l ∧ l ≤ p ∧ p ≤ r ∧ 0 < score l r p u := by
+  have hsq : u^2 ≤ (8/29:ℝ)^2 := by gcongr
+  rcases le_total p 9 with h | h
+  · refine ⟨8,9,by norm_num,hp,h,interval (by norm_num) (by norm_num) hp h ?_ ?_⟩
+    all_goals
+      norm_num [score,quadK,rateK,kappa,Real.rpow_neg (show (0:ℝ) ≤ 2 by norm_num),Real.rpow_ofNat]
+      linarith only [hsq]
+  · refine ⟨9,11,by norm_num,h,hp',interval (by norm_num) (by norm_num) h hp' ?_ ?_⟩
+    all_goals
+      norm_num [score,quadK,rateK,kappa,Real.rpow_neg (show (0:ℝ) ≤ 2 by norm_num),Real.rpow_ofNat]
+      linarith only [hsq]
+
+def factor (t : ℝ) := 1+(1/8-t⁻¹)
+
+lemma factor_ge {p : ℝ} (hp : 8 ≤ p) : 1 ≤ factor p := by
+  have hi := one_div_le_one_div_of_le (by norm_num : (0:ℝ) < 8) hp
+  rw [one_div p] at hi
+  unfold factor
+  linarith
+
+lemma trial8 : squareEnergy 8 (2/15) < 6097/1000 := by
+  unfold squareEnergy planarEnergy latitudeTerm
+  simp only [Real.rpow_eq_pow,Real.rpow_neg (by norm_num : (0:ℝ) ≤ 1+2/15),
+    Real.rpow_neg (by norm_num : (0:ℝ) ≤ 2*(1-(2/15)^2)),
+    Real.rpow_neg (by norm_num : (0:ℝ) ≤ 1-2/15*(2/15)),Real.rpow_ofNat]
+  norm_num
+
+lemma trial11 : squareEnergy 11 (1/9) < 1169/200 := by
+  unfold squareEnergy planarEnergy latitudeTerm
+  simp only [Real.rpow_eq_pow,Real.rpow_neg (by norm_num : (0:ℝ) ≤ 1+1/9),
+    Real.rpow_neg (by norm_num : (0:ℝ) ≤ 2*(1-(1/9)^2)),
+    Real.rpow_neg (by norm_num : (0:ℝ) ≤ 1-1/9*(1/9)),Real.rpow_ofNat]
+  norm_num
+
+/-- Multiplying by 1 + 1/8 - 1/p gives a decreasing quantity, so the
+two trial depths suffice without integrating the logarithmic derivative. -/
+lemma trial_bounds {p a : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a) :
+    (p ≤ 11 → squareEnergy p a < 6097/1000-29/5*(1/8-p⁻¹)) ∧
+    (11 ≤ p → squareEnergy p a < 1169/200) := by
+  obtain ⟨C,hC⟩ := diagonal
+  have hm : MonotoneOn (fun t => -(factor t*C t)) (Ici 8) := by
+    apply increasing (convex_Ici _)
+    intro t ht
+    change 8 ≤ t at ht
+    have ht₀ : 0 < t := by linarith
+    obtain ⟨_,_,hc,z,hz,hpa,he,hl⟩ := hC t ht
+    have hz₀ := hz.1
+    have hd : HasDerivAt factor (1/t^2) t := by
+      unfold factor
+      convert (((hasDerivAt_id' t).inv ht₀.ne').const_sub (1/8)).const_add 1 using 1
+      simp [div_eq_mul_inv]
+    refine ⟨_,(hd.fun_mul hc.hasDerivAt).neg,?_⟩
+    have hs : 1+z ≤ (t*z)^2 := by nlinarith
+    have ht' : 1/t^2*C t ≤ 2*z*(1+z)^(-t) := by
+      rw [he,sub_eq_add_neg,Real.rpow_add (by positivity),Real.rpow_one]
+      field_simp
+      linarith only [hs]
+    have hn : 0 ≤ -deriv C t := le_trans (by positivity) hl
+    have hg := mul_le_mul_of_nonneg_right (factor_ge ht) hn
+    linarith only [hg,hl,ht']
+  rw [(hC p hp).1 a ha]
+  constructor
+  · intro hp'
+    have hh := hm (Set.mem_Ici.mpr (le_refl 8)) (Set.mem_Ici.mpr hp) hp
+    have ht := ((hC 8 le_rfl).2.1 (2/15) (by norm_num)).trans_lt trial8
+    have hb : factor p*C p < 6097/1000 := by
+      simp only [show factor 8 = 1 by norm_num [factor],one_mul,neg_le_neg_iff] at hh
+      exact hh.trans_lt ht
+    apply lt_of_mul_lt_mul_left _ (zero_le_one.trans (factor_ge hp))
+    apply hb.trans_le
+    have hg : 0 ≤ 1/8-p⁻¹ := by linarith [show 1 ≤ 1+(1/8-p⁻¹) from factor_ge hp]
+    have hi := one_div_le_one_div_of_le (by linarith : 0 < p) hp'
+    rw [one_div p] at hi
+    unfold factor
+    nlinarith only [mul_nonneg hg (show 0 ≤ 297/1000-29/5*(1/8-p⁻¹) by linarith)]
+  · intro hp'
+    have hh := hm (Set.mem_Ici.mpr (by norm_num : (8:ℝ) ≤ 11)) (Set.mem_Ici.mpr hp) hp'
+    have ht := ((hC 11 (by norm_num)).2.1 (1/9) (by norm_num)).trans_lt trial11
+    have hi := one_div_le_one_div_of_le (by norm_num : (0:ℝ) < 11) hp'
+    rw [one_div p] at hi
+    have hf : factor 11 ≤ factor p := by unfold factor; norm_num; linarith
+    have hf₀ := zero_lt_one.trans_le (factor_ge (by norm_num : (8:ℝ) ≤ 11))
+    apply lt_of_mul_lt_mul_left _ (zero_le_one.trans (factor_ge hp))
+    exact (neg_le_neg_iff.mp hh).trans_lt ((mul_lt_mul_of_pos_left ht hf₀).trans_le
+      (mul_le_mul_of_nonneg_right hf (by norm_num)))
+
+lemma tangent {l p : ℝ} (hp : l ≤ p) :
+    (2/3:ℝ)^l*(1-5/12*(p-l)) ≤ (2/3:ℝ)^p := by
+  have hh := log_upper (by norm_num : (1:ℝ) ≤ 3/2)
+  norm_num at hh
+  have he : log (2/3) = -log (3/2) := by rw [← Real.log_inv]; norm_num
+  have ht := Real.add_one_le_exp (log (2/3)*(p-l))
+  rw [← Real.rpow_def_of_pos (by norm_num : (0:ℝ) < 2/3)] at ht
+  have h : 1-5/12*(p-l) ≤ (2/3:ℝ)^(p-l) := by
+    linarith only [ht,mul_le_mul_of_nonneg_right
+      (show -5/12 ≤ log (2/3) by linarith) (sub_nonneg.mpr hp)]
+  apply (mul_le_mul_of_nonneg_left h (by positivity : 0 ≤ (2/3:ℝ)^l)).trans_eq
+  rw [← Real.rpow_add (by norm_num),show l+(p-l) = p by ring]
+
+lemma complete {k : ℝ} (hk : 0 < k) (u v : ℝ) :
+    -4*k⁻¹*u^2 ≤ k*v^2-4*v*u := by
+  field_simp
+  linarith only [sq_nonneg (k*v-2*u)]
+
+/-- A second proof on the same rectangle. Interpolate in the exponent
+up to eleven. After eleven even dropping the latitude term suffices. -/
+lemma rectangle_interpolation {p a x y : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a) (hx : 0 ≤ x)
+    (hy : 2/7 ≤ y) (hy' : y ≤ 1/2) (hu : p*x ≤ 8/29) :
+    squareEnergy p a < planarEnergy p x y := by
+  have hxy : x ≤ y := by nlinarith
+  have hp₀ : 0 < p := by linarith
+  have hu' : 0 ≤ p*x := by positivity
+  have hh := lower hp hx hy hxy hy' hu
+  obtain ⟨ht,hL⟩ := trial_bounds hp ha
+  rcases le_total p 11 with h | h
+  · obtain ⟨l,r,_,hlp,hpr,hs⟩ := score_pos hu' hu hp h
+    unfold score at hs
+    have h₂ := Real.rpow_le_rpow_of_exponent_le (by norm_num : (1:ℝ) ≤ 2) (neg_le_neg hpr)
+    linarith only [hh,ht h,hs,h₂,latitude_quadratic hp hy hy',tangent hlp,
+      complete (quadK_pos hp₀) (p*x) (1/2-y)]
+  · have hpos : 1169/200 < 6-4*(1/2-y)*(p*x)+kappa*(p*x)^2 := by
+      have h' := mul_nonneg (sub_nonneg.mpr hu)
+        (show 0 ≤ 6/7-kappa*(8/29+p*x) by unfold kappa; linarith only [hu])
+      unfold kappa at h' ⊢
+      linarith only [h',mul_le_mul_of_nonneg_right (show 1/2-y ≤ 3/14 by linarith) hu']
+    have hA : 0 ≤ latitudeTerm p y := by
+      have h₁ : 0 < 1+y := by linarith
+      have h₂ : 0 < 2*(1-y^2) := by nlinarith
+      exact add_nonneg (mul_nonneg (by norm_num) (Real.rpow_nonneg h₁.le _))
+        (Real.rpow_nonneg h₂.le _)
+    linarith only [hh,hL h,hpos,hA,show 0 ≤ (2:ℝ)^(-p) by positivity]
 
 /-! Work inside the compact two-depth triangle. This avoids any need
 to lift a minimizer to a five-point configuration. -/
@@ -422,7 +731,11 @@ lemma boundary {p x y : ℝ} (hp : 0 < p) (hx : 0 ≤ x) (hxy : x < y) (hy : y �
     exact False.elim (hdy.not_gt (by positivity))
   exact Or.inr ⟨h,h'⟩
 
-lemma classify {p a x y : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a) (hd : DepthDomain x y)
+def RectangleBound : Prop :=
+  ∀ {p a x y : ℝ}, 8 ≤ p → OptimalDepth p a → 0 ≤ x → 2/7 ≤ y → y ≤ 1/2 →
+    p*x ≤ 8/29 → squareEnergy p a < planarEnergy p x y
+
+lemma classify (bound : RectangleBound) {p a x y : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a) (hd : DepthDomain x y)
     (hm : Minimal p x y) : x = a ∧ y = a := by
   have hp₀ : 0 < p := by linarith
   obtain ⟨hx,hxy,hy⟩ := hd
@@ -438,7 +751,7 @@ lemma classify {p a x y : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a) (hd : Dept
   exfalso
   apply hmin.not_gt
   rcases boundary hp₀ hx hxy hy hm with ⟨rfl,rfl⟩ | ⟨hx',hy'⟩
-  · exact rectangle hp ha le_rfl (by norm_num) le_rfl (by norm_num)
+  · exact bound hp ha le_rfl (by norm_num) le_rfl (by norm_num)
   have h₁ : IsLocalMin (fun t => planarEnergy p t y) x := by
     filter_upwards [Ioo_mem_nhds hx' hxy] with t ht
     exact hm t y ⟨ht.1.le,ht.2.le,hy⟩
@@ -449,21 +762,26 @@ lemma classify {p a x y : ℝ} (hp : 8 ≤ p) (ha : OptimalDepth p a) (hd : Dept
   have hd : 0 < 1+y := by linarith
   have hu := shallow hp hz ((div_lt_one hd).mpr (by linarith)) hx' hb
   have hv := (lt_div_iff₀ hd).mp hz
-  exact rectangle hp ha hx (by linarith) hy hu.le
+  exact bound hp ha hx (by linarith) hy hu.le
+
+theorem ofRectangle (bound : RectangleBound) : LargeExponents := by
+  intro p a x y hp ha hd
+  obtain ⟨r,s,hr,hm⟩ := exists_min p
+  obtain ⟨rfl,rfl⟩ := classify bound hp ha hr hm
+  refine ⟨hm x y hd,?_,?_⟩
+  · intro he
+    exact classify bound hp ha hd (fun b c h => he.trans_le (hm b c h))
+  · rintro ⟨rfl,rfl⟩
+    rfl
 
 end Large
 open Large
 
-/-- RZ-7. On the closed triangle every minimum is the optimal diagonal point. -/
-theorem rz7 : LargeExponents := by
-  intro p a x y hp ha hd
-  obtain ⟨r,s,hr,hm⟩ := exists_min p
-  obtain ⟨rfl,rfl⟩ := classify hp ha hr hm
-  refine ⟨hm x y hd,?_,?_⟩
-  · intro he
-    exact classify hp ha hd (fun b c h => he.trans_le (hm b c h))
-  · rintro ⟨rfl,rfl⟩
-    rfl
+/-- RZ-7 via cancellation at exponent eight and monotonicity of the gap. -/
+theorem rz7 : LargeExponents := ofRectangle rectangle
+
+/-- RZ-7 via a uniform curvature bound and interpolation in the exponent. -/
+theorem rz7_interpolation : LargeExponents := ofRectangle rectangle_interpolation
 
 end
 end FivePointMonotone.Solutions.Riesz
