@@ -489,6 +489,280 @@ private lemma curvature_bound {q x : ℝ} (hq : 1 < q) (hq' : q ≤ 7)
   rw [mul_comm 2,mul_assoc]
   exact h₁.trans (h₂.trans h₃)
 
+/-! A second proof of the curvature estimate. Isolate the real power
+W=(1+v)^q. The sign test is quadratic in W, and becomes convex in
+1/W after division by W². -/
+
+private def qa (q v : ℝ) := q*(1+v)^2*((q+1)*v-6)
+private def qb (q v : ℝ) := q^2*(3*v^4+3*v^3-19*v^2+13*v) +
+  q*(3*v^4-23*v^3+3*v^2+55*v-6) - 2*(3-v)^2*(1+v)^2
+private def qc (q v : ℝ) := 2*(3-v)^2*(1+v)^2 + 2*q*(1-v)^2*(6-v-v^3) + 4*q^2*v*(1-v)^4
+private def testQ (q v w : ℝ) := qa q v*w^2 + qb q v*w + qc q v
+private def anchor (q v : ℝ) := (1+v)^3*(1+(q-3)*v)
+
+private lemma in_box {a b t : ℝ} (hab : a < b) (ha : a ≤ t) (hb : t ≤ b) :
+    ∃ u w : ℝ, 0 ≤ u ∧ 0 ≤ w ∧ 0 < u+w ∧ t = (a*u+b*w)/(u+w) := by
+  refine ⟨b-t,t-a,by linarith,by linarith,by linarith,?_⟩
+  rw [eq_div_iff (by linarith)]
+  ring
+
+set_option maxHeartbeats 2400000 in
+private lemma trial_box {q v : ℝ} (hq : 4 ≤ q) (hu : q ≤ 7) (hv : 3/5 ≤ v) (hv' : v ≤ 1) :
+    0 ≤ 5*q*(1+v)^2*v*(anchor q v-1+v)^3-9/128*(3-v)^5*testQ q v (anchor q v)*anchor q v := by
+  obtain ⟨x,y,hx,hy,hs,rfl⟩ := in_box (by norm_num) hq hu
+  obtain ⟨z,t,hz,ht,hr,rfl⟩ := in_box (by norm_num) hv hv'
+  unfold testQ qa qb qc anchor
+  field_simp
+  ring_nf
+  positivity
+
+private def bin2 (q v : ℝ) := 1+q*v+q*(q-1)*v^2/2
+private def bin3 (q v : ℝ) := bin2 q v+q*(q-1)*(q-2)*v^3/6
+
+set_option maxHeartbeats 900000 in
+private lemma box₁ {q v : ℝ} (hq : 1 ≤ q) (hu : q ≤ 2) (hv : 0 ≤ v) (hv' : v ≤ 1) :
+    testQ q v (bin2 (q+1) v/(1+v)) ≤ 0 := by
+  obtain ⟨x,y,hx,hy,hs,rfl⟩ := in_box (by norm_num) hq hu
+  obtain ⟨z,t,hz,ht,hr,rfl⟩ := in_box (by norm_num) hv hv'
+  apply neg_nonneg.mp
+  unfold testQ qa qb qc bin2
+  field_simp
+  ring_nf
+  positivity
+
+set_option maxHeartbeats 900000 in
+private lemma box₂ {q v : ℝ} (hq : 2 ≤ q) (hu : q ≤ 4) (hv : 0 ≤ v) (hv' : v ≤ 1) :
+    testQ q v (bin2 q v) ≤ 0 := by
+  obtain ⟨x,y,hx,hy,hs,rfl⟩ := in_box (by norm_num) hq hu
+  obtain ⟨z,t,hz,ht,hr,rfl⟩ := in_box (by norm_num) hv hv'
+  apply neg_nonneg.mp
+  unfold testQ qa qb qc bin2
+  field_simp
+  ring_nf
+  positivity
+
+set_option maxHeartbeats 900000 in
+private lemma box₃ {q v : ℝ} (hq : 4 ≤ q) (hu : q ≤ 7) (hv : 0 ≤ v) (hv' : v ≤ 3/5) :
+    testQ q v (bin3 q v) ≤ 0 := by
+  obtain ⟨x,y,hx,hy,hs,rfl⟩ := in_box (by norm_num) hq hu
+  obtain ⟨z,t,hz,ht,hr,rfl⟩ := in_box (by norm_num) hv hv'
+  apply neg_nonneg.mp
+  unfold testQ qa qb qc bin3 bin2
+  field_simp
+  ring_nf
+  positivity
+
+private lemma qb_nonneg {q v : ℝ} (hq : 4 ≤ q) (hu : q ≤ 7) (hv : 3/5 ≤ v) (hv' : v ≤ 1) :
+    0 ≤ qb q v := by
+  obtain ⟨x,y,hx,hy,hs,rfl⟩ := in_box (by norm_num) hq hu
+  obtain ⟨z,t,hz,ht,hr,rfl⟩ := in_box (by norm_num) hv hv'
+  unfold qb
+  field_simp
+  ring_nf
+  positivity
+
+/-- Integrating a binomial lower bound once raises its order by one. -/
+private lemma lift_bin {q v : ℝ} {f : ℝ → ℝ} (hv : 0 ≤ v) (h₀ : f 0 = 1)
+    (h : ∀ t : ℝ, 0 ≤ t → ∃ d, HasDerivAt f d t ∧ d ≤ q*(1+t)^(q-1)) :
+    f v ≤ (1+v)^q := by
+  let g := fun t : ℝ => (1+t*v)^q-f (t*v)
+  have hh : 0 ≤ g 1 := by
+    apply nonneg_at_one (by simp [g,h₀])
+    intro t ht
+    have htv := mul_nonneg ht.1 hv
+    obtain ⟨d,hd,hle⟩ := h (t*v) htv
+    have hh := (hasDerivAt_id' t).mul_const v
+    have hr := (hh.const_add 1).rpow_const (p := q) (Or.inl (by linarith))
+    refine ⟨_,hr.sub (hd.comp t hh),?_⟩
+    linarith only [mul_le_mul_of_nonneg_right hle hv]
+  simpa only [g,one_mul,sub_nonneg] using hh
+
+private lemma lower_two {q v : ℝ} (hq : 2 ≤ q) (hv : 0 ≤ v) : bin2 q v ≤ (1+v)^q := by
+  apply lift_bin (f := bin2 q) hv (by simp [bin2])
+  intro t ht
+  have h := ((hasDerivAt_id' t).const_mul q).const_add 1
+  refine ⟨_,h.add (((hasDerivAt_pow 2 t).const_mul (q*(q-1))).div_const 2),?_⟩
+  have hb := one_add_mul_self_le_rpow_one_add (by linarith : -1 ≤ t) (by linarith : 1 ≤ q-1)
+  norm_num
+  linarith only [mul_le_mul_of_nonneg_left hb (show 0 ≤ q by linarith)]
+
+private lemma lower_three {q v : ℝ} (hq : 3 ≤ q) (hv : 0 ≤ v) : bin3 q v ≤ (1+v)^q := by
+  apply lift_bin (f := bin3 q) hv (by simp [bin3,bin2])
+  intro t ht
+  have h := ((hasDerivAt_id' t).const_mul q).const_add 1
+  have h' := h.add (((hasDerivAt_pow 2 t).const_mul (q*(q-1))).div_const 2)
+  refine ⟨_,h'.add (((hasDerivAt_pow 3 t).const_mul (q*(q-1)*(q-2))).div_const 6),?_⟩
+  have hb := lower_two (by linarith : 2 ≤ q-1) ht
+  unfold bin2 at hb
+  norm_num
+  linarith only [mul_le_mul_of_nonneg_left hb (show 0 ≤ q by linarith)]
+
+private lemma qc_pos {q v : ℝ} (hq : 1 < q) (hv : 0 < v) (hu : v ≤ 1) :
+    0 < qc q v := by
+  have hq₀ : 0 < q := by linarith
+  have h₀ : 0 < 3-v := by linarith
+  have h₁ : 0 < 6-v-v^3 := by linarith [show v^3 ≤ (1:ℝ)^3 by gcongr]
+  unfold qc
+  positivity
+
+private lemma concave_test {q v w t : ℝ} (ha : qa q v ≤ 0) (hc : 0 < qc q v)
+    (ht : 0 < t) (hw : t ≤ w) (he : testQ q v t ≤ 0) :
+    testQ q v w ≤ 0 := by
+  have hw₀ := ht.trans_le hw
+  apply le_of_mul_le_mul_left _ ht
+  unfold testQ at he ⊢
+  linarith only [mul_le_mul_of_nonneg_right he hw₀.le,
+    mul_nonpos_of_nonpos_of_nonneg ha (show 0 ≤ t*w*(w-t) from
+      mul_nonneg (mul_nonneg ht.le hw₀.le) (sub_nonneg.mpr hw)),
+    mul_le_mul_of_nonneg_left hw hc.le]
+
+private lemma bin_pos {q v : ℝ} (hq : 1 ≤ q) (hv : 0 ≤ v) : 0 < bin2 q v := by
+  have hq₀ : 0 < q := by linarith
+  have hq₁ : 0 ≤ q-1 := by linarith
+  unfold bin2
+  positivity
+
+private lemma concave_range {q v : ℝ} (hq : 1 < q) (hu : q ≤ 7) (hv : 0 < v) (hv' : v ≤ 1)
+    (hc : q ≤ 4 ∨ v ≤ 3/5) : testQ q v ((1+v)^q) ≤ 0 := by
+  have ha : qa q v ≤ 0 := by
+    have hq₀ : 0 < q := by linarith
+    unfold qa
+    apply mul_nonpos_of_nonneg_of_nonpos (by positivity)
+    rcases hc with h | h <;> nlinarith
+  have hz := qc_pos hq hv hv'
+  rcases le_total q 2 with h | h
+  · have hp : 0 < 1+v := by positivity
+    refine concave_test ha hz (div_pos (bin_pos (by linarith : 1 ≤ q+1) hv.le) hp) ?_
+      (box₁ hq.le h hv.le hv')
+    rw [div_le_iff₀ hp,← Real.rpow_add_one hp.ne']
+    exact lower_two (by linarith) hv.le
+  rcases le_or_gt q 4 with h' | h'
+  · exact concave_test ha hz (bin_pos hq.le hv.le) (lower_two h hv.le) (box₂ h h' hv.le hv')
+  have ht : 0 < bin3 q v := by
+    have h₀ : 0 < q := by linarith
+    have h₁ : 0 < q-1 := by linarith
+    have h₂ : 0 < q-2 := by linarith
+    exact add_pos (bin_pos hq.le hv.le) (by positivity)
+  exact concave_test ha hz ht (lower_three (by linarith) hv.le)
+    (box₃ h'.le hu hv.le (hc.resolve_left h'.not_ge))
+
+/- Clear the positive denominators of F''/F. All the nonintegral
+powers in the curvature now occur through just one variable. -/
+set_option maxHeartbeats 1000000 in
+private lemma curvature_eq {q v : ℝ} (hq : 1 < q) (hv : 0 < v) (hu : v ≤ 1) :
+    testQ q v ((1+v)^q) =
+      q*curvature q v*v*(3-v)^2*(1+v)^2*((1+v)^q-1+v)^2 := by
+  have h₀ : 0 < 1+v := by positivity
+  have h₁ : 0 < 3-v := by linarith
+  have h₂ : 0 < q := by linarith
+  have h₃ : 0 < q-1 := by linarith
+  have h₄ := Real.one_le_rpow (show 1 ≤ 1+v by linarith) h₂.le
+  have h₅ : 0 < (1+v)^q-1+v := by linarith
+  have hm : mass q v 1 = ((1+v)^q-1+v)/v := by
+    unfold mass
+    rw [one_mul]
+    field_simp
+    ring
+  unfold curvature tilt meanZ moment₂ second moment
+  simp only [hm,one_mul,one_pow,mul_one,Real.rpow_sub_one h₀.ne',
+    Real.rpow_sub h₀ q 2,Real.rpow_ofNat]
+  unfold baseL testQ qa qb qc
+  field_simp
+  ring
+
+private lemma from_anchor {q v w u : ℝ} (hb : 0 ≤ qb q v) (hc : 0 < qc q v)
+    (hu : 0 < u) (hw : u ≤ w) :
+    testQ q v w * u^2 ≤ testQ q v u * w^2 := by
+  have hw₀ := hu.trans_le hw
+  have h₁ : 0 ≤ qb q v * (u*w*(w-u)) :=
+    mul_nonneg hb (mul_nonneg (by positivity) (sub_nonneg.mpr hw))
+  have h₂ := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hu.le hw 2) hc.le
+  unfold testQ
+  linarith only [h₁,h₂]
+
+private lemma anchor_le {q v : ℝ} (hq : 4 ≤ q) (hv : 0 < v) :
+    1 ≤ anchor q v ∧ anchor q v ≤ (1+v)^q := by
+  have hq₀ : 0 ≤ q-3 := by linarith
+  have h := one_add_mul_self_le_rpow_one_add (by linarith : -1 ≤ v)
+    (by linarith : 1 ≤ q-3)
+  unfold anchor
+  constructor
+  · exact one_le_mul_of_one_le_of_one_le (one_le_pow₀ (by linarith))
+      (le_add_of_nonneg_right (by positivity))
+  apply (mul_le_mul_of_nonneg_left h (show 0 ≤ (1+v)^3 by positivity)).trans_eq
+  rw [← Real.rpow_ofNat (1+v) 3,← Real.rpow_add (by positivity),show (3:ℝ)+(q-3) = q by ring]
+
+private lemma propagate {q v u w a b c : ℝ} (hv : 0 < v) (hu : 1 ≤ u) (hw : u ≤ w) (hv' : v ≤ 1)
+    (ha : 0 ≤ a) (hab : a ≤ b) (hc : 0 ≤ c)
+    (hs : testQ q v w*u^2 ≤ testQ q v u*w^2)
+    (ht : b*testQ q v u*u ≤ c*(u-1+v)^3) :
+    a*testQ q v w*w ≤ c*(w-1+v)^3 := by
+  have hu₀ : 0 < u := by linarith
+  have hw₀ : 0 < w := by linarith
+  have hv₀ : 0 < w-1+v := by linarith
+  rcases le_total (testQ q v w) 0 with h | h
+  · exact le_trans (mul_nonpos_of_nonpos_of_nonneg
+      (mul_nonpos_of_nonneg_of_nonpos ha h) hw₀.le) (by positivity)
+  have h₁ := mul_le_mul_of_nonneg_left hs (show 0 ≤ b*u*w from
+    mul_nonneg (mul_nonneg (ha.trans hab) hu₀.le) hw₀.le)
+  have h₂ := mul_le_mul_of_nonneg_right ht (show 0 ≤ w^3 by positivity)
+  have he : (u-1+v)*w ≤ (w-1+v)*u := by nlinarith [mul_nonneg (sub_nonneg.mpr hw) (sub_nonneg.mpr hv')]
+  have h₃ := mul_le_mul_of_nonneg_left (pow_le_pow_left₀
+    (mul_nonneg (by linarith) hw₀.le) he 3) hc
+  apply le_trans (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hab h) hw₀.le)
+  apply le_of_mul_le_mul_left _ (show 0 < u^3 by positivity)
+  linarith only [h₁,h₂,h₃]
+
+private lemma power_test {q v : ℝ} (hq : 1 < q) (hu : q ≤ 7) (hv : 0 < v) (hv' : v ≤ 1) :
+    9*((3-v)/2)^q*testQ q v ((1+v)^q)*(1+v)^q ≤
+      5*q*(3-v)^2*(1+v)^2*v*((1+v)^q-1+v)^3 := by
+  have hq₀ : 0 < q := by linarith
+  have h₀ : 0 < 3-v := by linarith
+  have h₁ := Real.one_le_rpow (show 1 ≤ 1+v by linarith) hq₀.le
+  have h₂ : 0 < (1+v)^q-1+v := by linarith
+  by_cases h : q ≤ 4 ∨ v ≤ 3/5
+  · have ht := concave_range hq hu hv hv' h
+    exact le_trans (mul_nonpos_of_nonpos_of_nonneg
+      (mul_nonpos_of_nonneg_of_nonpos (by positivity) ht) (by positivity)) (by positivity)
+  push Not at h
+  obtain ⟨h₃,h₄⟩ := anchor_le h.1.le hv
+  have hab := Real.rpow_le_rpow_of_exponent_le (by linarith : 1 ≤ (3-v)/2) hu
+  rw [Real.rpow_ofNat] at hab
+  have hs := from_anchor (qb_nonneg h.1.le hu h.2.le hv') (qc_pos hq hv hv')
+    (zero_lt_one.trans_le h₃) h₄
+  apply propagate hv h₃ h₄ hv' (by positivity)
+    (mul_le_mul_of_nonneg_left hab (by norm_num : (0:ℝ) ≤ 9)) (by positivity) hs
+  linarith only [mul_nonneg (sq_nonneg (3-v)) (trial_box h.1.le hu h.2.le hv')]
+
+private lemma curvature_algebraic {q x : ℝ} (hq : 1 < q) (hq' : q ≤ 7)
+    (hx : 0 ≤ x) (hx' : x < 1/2) :
+    2*profile q (1-2*x)*curvature q (1-2*x) ≤ 10/9*(1-2*x) := by
+  let v := 1-2*x
+  have hv : 0 < v := by unfold v; linarith
+  have hu : v ≤ 1 := by unfold v; linarith
+  have hq₀ : 0 < q := by linarith
+  have h₀ : 0 < 3-v := by linarith
+  have h₁ := Real.one_le_rpow (show 1 ≤ 1+v by linarith) hq₀.le
+  have h₂ : 0 < (1+v)^q-1+v := by linarith
+  have ht := power_test hq hq' hv hu
+  rw [curvature_eq hq hv hu] at ht
+  have hm : profile q v = ((3-v)/2)^q*(1+v)^q*v/((1+v)^q-1+v) := by
+    unfold profile mass
+    rw [one_mul,show baseL v = (3-v)/2*(1+v) by unfold baseL; ring,
+      Real.mul_rpow (by positivity) (by positivity)]
+    have h₃ : 0 < 1+((1+v)^q-1)/v :=
+      add_pos_of_pos_of_nonneg one_pos (div_nonneg (sub_nonneg.mpr h₁) hv.le)
+    field_simp
+    ring
+  change 2*profile q v*curvature q v ≤ 10/9*v
+  rw [hm,← mul_div_assoc,div_mul_eq_mul_div,div_le_iff₀ h₂]
+  apply le_of_mul_le_mul_left _ (show 0 < q*(3-v)^2*(1+v)^2*((1+v)^q-1+v)^2 by positivity)
+  linarith only [ht]
+
+private def CurvatureEstimate (q : ℝ) : Prop :=
+  ∀ {x : ℝ}, 0 ≤ x → x < 1/2 →
+    2*profile q (1-2*x)*curvature q (1-2*x) ≤ 10/9*(1-2*x)
+
 private def depthB (q t : ℝ) := profile q (1-2*t)
 private def depthB' (q t : ℝ) := -2*(profile q (1-2*t)*logSlope q (1-2*t))
 private def coeff (q : ℝ) := 10*q/9
@@ -514,7 +788,7 @@ private lemma depthB_eq {q t : ℝ} (ht : 0 ≤ t) (ht' : t < 1/2) :
       ((1+(1-2*t))^q-2*t)/((1+t)^q*(1+(1-2*t))^q) from inv_sub _ _ _ ha hb]
   rw [div_div_eq_mul_div,div_div_eq_mul_div,mul_comm]
 
-private lemma depthB_derivs {q t : ℝ} (hq : 1 < q) (hq' : q ≤ 7) (ht : 0 ≤ t) (ht' : t < 1/2) :
+private lemma depthB_derivs {q t : ℝ} (hq : 1 < q) (hcurv : CurvatureEstimate q) (ht : 0 ≤ t) (ht' : t < 1/2) :
     HasDerivAt (depthB q) (depthB' q t) t ∧
     ∃ d, HasDerivAt (depthB' q) d t ∧ d ≤ 2*coeff q*(1-2*t) := by
   have hv : 0 < 1-2*t := by linarith
@@ -529,18 +803,18 @@ private lemma depthB_derivs {q t : ℝ} (hq : 1 < q) (hq' : q ≤ 7) (ht : 0 ≤
   · have h := ((profile_second hq hv hl).comp t du).const_mul (-2)
     refine ⟨_,h,?_⟩
     unfold coeff
-    linarith only [mul_le_mul_of_nonneg_left (curvature_bound hq hq' ht ht') (show 0 ≤ q by linarith)]
+    linarith only [mul_le_mul_of_nonneg_left (hcurv ht ht') (show 0 ≤ q by linarith)]
 
 /-- After subtracting the cubic, the numerator of the derivative of the
 first divided difference has derivative t times the corrected curvature. -/
 private def remainder (q t : ℝ) :=
   t*depthB' q t - (depthB q t-1) - coeff q*t^2*(1-4*t/3)
 
-private lemma remainder_nonpos {q x : ℝ} (hq : 1 < q) (hq' : q ≤ 7) (hx : 0 < x) (hx' : x < 1/2) :
+private lemma remainder_nonpos {q x : ℝ} (hq : 1 < q) (hcurv : CurvatureEstimate q) (hx : 0 < x) (hx' : x < 1/2) :
     remainder q x ≤ 0 := by
   have hd (t : ℝ) (ht : t ∈ Ico (0:ℝ) (1/2)) :
       ∃ d, HasDerivAt (remainder q) d t ∧ d ≤ 0 := by
-    obtain ⟨hb,d,hd',hle⟩ := depthB_derivs hq hq' ht.1 ht.2
+    obtain ⟨hb,d,hd',hle⟩ := depthB_derivs hq hcurv ht.1 ht.2
     have di := hasDerivAt_id' t
     have dc := ((hasDerivAt_pow 2 t).const_mul (coeff q)).mul
       (((di.const_mul 4).div_const 3).const_sub 1)
@@ -567,9 +841,9 @@ private lemma remainder_nonpos {q x : ℝ} (hq : 1 < q) (hq' : q ≤ 7) (hx : 0 
 private def divided (q t : ℝ) := (depthRatio q t - 1)/t
 private def corrected (q t : ℝ) := divided q t - coeff q*(t-2*t^2/3)
 
-private lemma divided_deriv {q x : ℝ} (hq : 1 < q) (hq' : q ≤ 7) (hx : 0 < x) (hx' : x < 1/2) :
+private lemma divided_deriv {q x : ℝ} (hq : 1 < q) (hcurv : CurvatureEstimate q) (hx : 0 < x) (hx' : x < 1/2) :
     HasDerivAt (divided q) (remainder q x/x^2 + coeff q*(1-4*x/3)) x := by
-  have hb := (depthB_derivs hq hq' hx.le hx').1
+  have hb := (depthB_derivs hq hcurv hx.le hx').1
   have hd := (hb.sub_const 1).div (hasDerivAt_id' x) hx.ne'
   have he : divided q =ᶠ[𝓝 x] (fun t => (depthB q t - 1)/t) := by
     filter_upwards [Ioo_mem_nhds hx hx'] with t ht
@@ -581,14 +855,14 @@ private lemma divided_deriv {q x : ℝ} (hq : 1 < q) (hq' : q ≤ 7) (hx : 0 < x
   field_simp
   ring
 
-private lemma corrected_anti {q : ℝ} (hq : 1 < q) (hq' : q ≤ 7) :
+private lemma corrected_anti {q : ℝ} (hq : 1 < q) (hcurv : CurvatureEstimate q) :
     AntitoneOn (corrected q) (Ioo (0:ℝ) (1/2)) := by
   have hd (x : ℝ) (hx : x ∈ Ioo (0:ℝ) (1/2)) :
       HasDerivAt (corrected q) (remainder q x / x^2) x := by
     have dc := ((hasDerivAt_id' x).sub
       (((hasDerivAt_pow 2 x).const_mul 2).div_const 3)).const_mul (coeff q)
     unfold corrected
-    convert (divided_deriv hq hq' hx.1 hx.2).sub dc using 1
+    convert (divided_deriv hq hcurv hx.1 hx.2).sub dc using 1
     norm_num
     ring
   apply antitoneOn_of_deriv_nonpos (convex_Ioo _ _)
@@ -597,30 +871,37 @@ private lemma corrected_anti {q : ℝ} (hq : 1 < q) (hq' : q ≤ 7) :
   · intro x hx
     have ht := interior_subset hx
     rw [(hd x ht).deriv]
-    exact div_nonpos_of_nonpos_of_nonneg (remainder_nonpos hq hq' ht.1 ht.2) (sq_nonneg _)
+    exact div_nonpos_of_nonpos_of_nonneg (remainder_nonpos hq hcurv ht.1 ht.2) (sq_nonneg _)
 
 /-- A symmetric estimate valid on the entire open depth square.
 It does not require an ordering or a separation of the two nodes. -/
-theorem depthDividedBound {q x y : ℝ} (hq : 1 < q) (hq' : q ≤ 7)
+private lemma divided_of_curvature {q x y : ℝ} (hq : 1 < q) (hcurv : CurvatureEstimate q)
     (hx : x ∈ Ioo (0:ℝ) (1/2)) (hy : y ∈ Ioo (0:ℝ) (1/2)) :
     secondDepthDividedDifference q x y ≤ (10*q/9)*(1-2*(x+y)/3) := by
   change (if x = y then deriv (divided q) x else (divided q y-divided q x)/(y-x)) ≤
     coeff q*(1-2*(x+y)/3)
   split
   · subst y
-    rw [(divided_deriv hq hq' hx.1 hx.2).deriv]
-    have hn := div_nonpos_of_nonpos_of_nonneg (remainder_nonpos hq hq' hx.1 hx.2) (sq_nonneg x)
+    rw [(divided_deriv hq hcurv hx.1 hx.2).deriv]
+    have hn := div_nonpos_of_nonpos_of_nonneg (remainder_nonpos hq hcurv hx.1 hx.2) (sq_nonneg x)
     linarith only [hn]
   · rename_i h
     rcases lt_or_gt_of_ne h with h' | h'
-    · have ha := corrected_anti hq hq' hx hy h'.le
+    · have ha := corrected_anti hq hcurv hx hy h'.le
       unfold corrected at ha
       rw [div_le_iff₀ (sub_pos.mpr h')]
       linarith only [ha]
-    · have ha := corrected_anti hq hq' hy hx h'.le
+    · have ha := corrected_anti hq hcurv hy hx h'.le
       unfold corrected at ha
       rw [div_le_iff_of_neg (sub_neg.mpr h')]
       linarith only [ha]
+
+/-- A symmetric estimate valid on the entire open depth square.
+It does not require an ordering or a separation of the two nodes. -/
+theorem depthDividedBound {q x y : ℝ} (hq : 1 < q) (hq' : q ≤ 7)
+    (hx : x ∈ Ioo (0:ℝ) (1/2)) (hy : y ∈ Ioo (0:ℝ) (1/2)) :
+    secondDepthDividedDifference q x y ≤ (10*q/9)*(1-2*(x+y)/3) :=
+  divided_of_curvature hq (curvature_bound hq hq') hx hy
 
 private lemma power_bound {q k : ℝ} (hq : 1 < q) (hq' : q ≤ 7) (hk : 0 < k) (hk' : k < 1) :
     q*(1-3*k) ≤ powerRatio q k := by
@@ -658,19 +939,54 @@ private lemma power_bound {q k : ℝ} (hq : 1 < q) (hq' : q ≤ 7) (hk : 0 < k) 
   unfold f at h
   linarith only [h]
 
-/-- RZ-11, including the derivative at a repeated positive node. -/
-theorem rz11 : SmallDividedDifference := by
+private lemma small_of_curvature
+    (hc : ∀ {q : ℝ}, 1 < q → q ≤ 7 → CurvatureEstimate q) : SmallDividedDifference := by
   intro q x y hq hq' hx hx' hy hy'
   have hy₀ : 0 < y := by linarith
   have hk : 0 < x*y := mul_pos hx hy₀
   have hk' : x*y < 1 := by nlinarith
   refine lt_of_lt_of_le ?_ (power_bound hq hq' hk hk')
-  apply lt_of_le_of_lt (depthDividedBound hq hq' ⟨hx,by linarith⟩ ⟨hy₀,hy'⟩)
+  apply lt_of_le_of_lt (divided_of_curvature hq (hc hq hq') ⟨hx,by linarith⟩ ⟨hy₀,hy'⟩)
   have hb : 0 < 20*(x+y)-81*x*y-3 := by
     have h₁ := mul_nonneg (by linarith : 0 ≤ 1-4*x) (by linarith : 0 ≤ 20*y-3)
     have h₂ := mul_pos hx (by linarith : 0 < 8-y)
     linarith only [h₁,h₂]
   linarith only [mul_pos (by linarith : 0 < q) hb]
+
+/-- RZ-11 by a quadratic moment inequality and a single crossing. -/
+theorem rz11 : SmallDividedDifference := small_of_curvature (fun h u => curvature_bound h u)
+
+/-- RZ-11 by polynomial comparison in the single power (1+v)^q. -/
+theorem rz11_algebraic : SmallDividedDifference :=
+  small_of_curvature (fun h u => curvature_algebraic h u)
+
+/-- The polynomial proof gives the stronger sign on two overlapping strips. -/
+theorem depthRatio_second_nonpos {q t : ℝ} (hq : 1 < q) (hu : q ≤ 7)
+    (ht : 0 < t) (ht' : t < 1/2) (hs : q ≤ 4 ∨ 1/5 ≤ t) :
+    deriv (deriv (depthRatio q)) t ≤ 0 := by
+  have he : deriv (depthRatio q) =ᶠ[𝓝 t] depthB' q := by
+    filter_upwards [Ioo_mem_nhds ht ht'] with x hx
+    have h : depthRatio q =ᶠ[𝓝 x] depthB q := by
+      filter_upwards [Ioo_mem_nhds hx.1 hx.2] with u hu
+      exact (depthB_eq hu.1.le hu.2).symm
+    exact h.deriv_eq.trans (depthB_derivs hq (curvature_algebraic hq hu) hx.1.le hx.2).1.deriv
+  have hv : 0 < 1-2*t := by linarith
+  have hv' : 1-2*t ≤ 1 := by linarith
+  have hl : 0 < baseL (1-2*t) := by linarith [(base_bounds hv hv').1]
+  have hc := concave_range hq hu hv hv' (hs.imp_right (by intro h; linarith))
+  rw [curvature_eq hq hv hv'] at hc
+  have hq₀ : 0 < q := by linarith
+  have h₁ := Real.one_le_rpow (show 1 ≤ 1+(1-2*t) by linarith) hq₀.le
+  have h₂ : 0 < (1+(1-2*t))^q-1+(1-2*t) := by linarith
+  have h₃ : 0 < 3-(1-2*t) := by linarith
+  have h₄ : curvature q (1-2*t) ≤ 0 := by
+    by_contra! h
+    exact hc.not_gt (by positivity)
+  have hd := ((profile_second hq hv hl).comp t (((hasDerivAt_id' t).const_mul 2).const_sub 1)).const_mul (-2)
+  rw [he.deriv_eq,show deriv (depthB' q) t = _ from hd.deriv]
+  have hp : 0 < profile q (1-2*t) := div_pos (Real.rpow_pos_of_pos hl _) (mass_pos hq hv)
+  linarith only [mul_nonpos_of_nonneg_of_nonpos (mul_pos hq₀ hp).le h₄]
+
 
 end
 
