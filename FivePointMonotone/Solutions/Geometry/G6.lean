@@ -104,7 +104,6 @@ private lemma square_edges {a : ℝ} (ha : |a| < 1) :
   have hs := Real.sq_sqrt (show 0 ≤ 1-a^2 by nlinarith [ha.1,ha.2])
   constructor <;> simp [ip,dot,depthConfig,Fin.sum_univ_succ] <;> nlinarith
 
-
 private lemma bessel {P n : Point} (hp : P ⬝ᵥ P = 1) (hn : n ⬝ᵥ n = 1)
     (ho : n ⬝ᵥ P = 0) (v : Point) :
     (P ⬝ᵥ v)^2 + (n ⬝ᵥ v)^2 ≤ v ⬝ᵥ v := by
@@ -161,7 +160,6 @@ private lemma entries {X : Config} (hx : OnSphere X) {n : Point}
     change (1 + X 0 ⬝ᵥ X 1 + (1 + X 0 ⬝ᵥ X 3) - 2)^2 + _ ≤ 2 * (1 + X 1 ⬝ᵥ X 3)
     linarith
 
-
 /-- Multiply the tangent bound for degree k+1 by t. The spare square
 k c^k (t-c)^2 turns it into the tangent bound in the variable t^2. -/
 private lemma tangent (k : ℕ) {t c : ℝ} (ht : 0 ≤ t) (hc : 0 ≤ c) :
@@ -181,15 +179,27 @@ private lemma square_tangent (k : ℕ) {t c : ℝ} (ht : 0 ≤ t) (hc : 0 ≤ c)
 
 private def four (x y z : ℝ) (k : ℕ) := x^k + y^k + 2*z^k
 
-private lemma lift_four {x y z c : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) (hz : 0 ≤ z)
+/-- The geometric labelling, equality argument and energy comparison
+are common to the two proofs. These are the three estimates that differ. -/
+private structure Estimates : Prop where
+  powers : ∀ k : ℕ, ∀ {t c : ℝ}, 0 ≤ t → 0 ≤ c →
+    (k+2:ℝ)*c^k*(t^2-c^2) ≤ 2*(t^(k+2)-c^(k+2))
+  base : ∀ {a u v d x y z : ℝ}, x = 2-2*u^2 → y = 2-2*v^2 → z = d+2*u*v →
+    4*a^2 + (u-v)^2 ≤ 2*d → 1+a^2 < (u+v)^2 → a^2 < u*v →
+    4*(1+a^2)^2 ≤ four x y z 2 ∧
+      (four x y z 2 = 4*(1+a^2)^2 → x = 1+a^2 ∧ y = 1+a^2 ∧ z = 1+a^2)
+  upper : ∀ {f : ℝ → ℝ} {c : ℕ → ℝ}, SeriesData f c → PositiveAtLeast 2 c →
+    ∀ {a : ℝ}, |a| < 1 → (∀ b : ℝ, |b| < 1 → depthEnergy f a a ≤ depthEnergy f b b) → a < 1/2
+
+private lemma lift_four (E : Estimates) {x y z c : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) (hz : 0 ≤ z)
     (hc : 0 < c) (h : 4*c^2 ≤ four x y z 2) (k : ℕ) :
     4*c^(k+2) ≤ four x y z (k+2) ∧
       (four x y z (k+2) ≤ 4*c^(k+2) → four x y z 2 = 4*c^2) := by
   have hh : (k+2:ℝ)*c^k*(four x y z 2 - 4*c^2) ≤
       2*(four x y z (k+2) - 4*c^(k+2)) := by
     unfold four
-    linear_combination square_tangent k hx hc.le + square_tangent k hy hc.le +
-      2 * square_tangent k hz hc.le
+    linear_combination E.powers k hx hc.le + E.powers k hy hc.le +
+      2 * E.powers k hz hc.le
   have hp : 0 < (k+2:ℝ)*c^k := by positivity
   constructor
   · linarith only [hh,mul_nonneg hp.le (sub_nonneg.mpr h)]
@@ -232,8 +242,60 @@ private lemma sides {a u v d x y z : ℝ}
     have hxw := sub_eq_zero.mp (sq_eq_zero_iff.mp h1)
     exact ⟨by change x = w; linarith,by change y = w; linarith,sub_eq_zero.mp (sq_eq_zero_iff.mp h2)⟩
 
+/-- Second proof of the integer inequality, by a recurrence for its slack. -/
+private lemma power_recurrence (k : ℕ) {t c : ℝ} (ht : 0 ≤ t) (hc : 0 ≤ c) :
+    (k+2:ℝ)*c^k*(t^2-c^2) ≤ 2*(t^(k+2)-c^(k+2)) := by
+  have same (n : ℕ) : 0 ≤ (t-c)*(t^n-c^n) := by
+    rcases le_total t c with h | h
+    · exact mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.mpr h)
+        (sub_nonpos.mpr (pow_le_pow_left₀ ht h n))
+    · exact mul_nonneg (sub_nonneg.mpr h) (sub_nonneg.mpr (pow_le_pow_left₀ hc h n))
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    have h1 := same (k+2)
+    have h2 := same (k+1)
+    push_cast
+    simp only [pow_succ] at h1 h2 ih ⊢
+    linear_combination c * ih + h1 + t * h2
 
-private lemma compare_edges {X : Config} {p q d x y z u v a : ℝ}
+/-- Project U+V onto the plane of the pole and the normal before squaring.
+The projected excess has just two terms, measuring the radius and height defects. -/
+private lemma projected_sides {a u v d x y z : ℝ}
+    (hx : x = 2-2*u^2) (hy : y = 2-2*v^2) (hz : z = d+2*u*v)
+    (hd : 4*a^2 + (u-v)^2 ≤ 2*d) (hp : a^2 < u*v) :
+    4*(1+a^2)^2 ≤ four x y z 2 ∧
+      (four x y z 2 = 4*(1+a^2)^2 → x = 1+a^2 ∧ y = 1+a^2 ∧ z = 1+a^2) := by
+  let z₀ := 2*a^2+(u+v)^2/2
+  let B := (u-v)^2/2 + 4*(u*v-a^2)
+  have hB : 0 < B := by unfold B; linarith only [hp,sq_nonneg (u-v)]
+  have h0 : 0 ≤ z₀ := by unfold z₀; positivity
+  have hle : z₀ ≤ z := by unfold z₀; linarith only [hz,hd]
+  have ht := pow_le_pow_left₀ h0 hle 2
+  have cert : four x y z 2 - 4*(1+a^2)^2 =
+      4*(u^2+v^2+a^2-1)^2 + (u-v)^2*B + 2*(z^2-z₀^2) := by
+    rw [four,hx,hy]
+    unfold B z₀
+    ring
+  have h1 := sq_nonneg (u^2+v^2+a^2-1)
+  have h2 := mul_nonneg (sq_nonneg (u-v)) hB.le
+  constructor
+  · linarith only [cert,h1,h2,ht]
+  · intro he
+    have huv : u = v := by
+      by_contra hn
+      have h := mul_pos (sq_pos_of_ne_zero (sub_ne_zero.mpr hn)) hB
+      linarith only [cert,h1,h,ht,he]
+    have hl : u^2+v^2+a^2-1 = 0 :=
+      sq_eq_zero_iff.mp (by linarith only [cert,h1,h2,ht,he])
+    have hez : z = z₀ := le_antisymm
+      (le_of_pow_le_pow_left₀ (by decide : 2 ≠ 0) h0 (by linarith only [cert,h1,h2,he])) hle
+    rw [hx,hy,hez]
+    unfold z₀
+    rw [huv] at hl ⊢
+    exact ⟨by linarith,by linarith,by linarith⟩
+
+private lemma compare_edges (E : Estimates) {X : Config} {p q d x y z u v a : ℝ}
     (hx : Valid X) (h : Edges X p q d x y z) (hc : ContactBound X (3/10))
     (hu : 0 < u) (hv : 0 < v) (ha : p+q = 2*(1-a))
     (ex : x = 2-2*u^2) (ey : y = 2-2*v^2) (ez : z = d+2*u*v)
@@ -260,13 +322,17 @@ private lemma compare_edges {X : Config} {p q d x y z u v a : ℝ}
   have hdiag : 4*a^2 + (u-v)^2 ≤ 2*d := by linarith only [proj,ez]
   have hd : 2*a^2 ≤ d := by linarith only [hdiag,sq_nonneg (u-v)]
   have hw : 1+a^2 < (u+v)^2 := by linarith only [hsq,hsum]
-  have base := sides ex ey ez hdiag hw
+  have hpv : a^2 < u*v := by
+    rcases le_total u v with huv | huv
+    · linarith only [ex,hx1,hsq,mul_le_mul_of_nonneg_left huv hu.le]
+    · linarith only [ey,hy1,hsq,mul_le_mul_of_nonneg_right huv hv.le]
+  have base := E.base ex ey ez hdiag hw hpv
   have top : four p p q 2 = 4*(1-a)^2 + (p-q)^2 := by
     unfold four
     linear_combination (p+q+2*(1-a))*ha
-  have hpole := lift_four hp hp hq (sub_pos.mpr (abs_lt.mp hvalid).2)
+  have hpole := lift_four E hp hp hq (sub_pos.mpr (abs_lt.mp hvalid).2)
     (by rw [top]; exact le_add_of_nonneg_right (sq_nonneg _))
-  have hside := lift_four hx0 hy0 hz0 (by positivity) base.1
+  have hside := lift_four E hx0 hy0 hz0 (by positivity) base.1
   have hs := square_edges hvalid
   have all (k : ℕ) : moment (k+2) (depthConfig a a) ≤ moment (k+2) X ∧
       (moment (k+2) X ≤ moment (k+2) (depthConfig a a) →
@@ -305,8 +371,7 @@ private lemma compare_edges {X : Config} {p q d x y z u v a : ℝ}
     obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' hk
     exact (all m).2
 
-
-private lemma moment_compare (X : Config) (hx : Valid X) (hm : MirrorFixedCount X 1)
+private lemma moment_compare (E : Estimates) (X : Config) (hx : Valid X) (hm : MirrorFixedCount X 1)
     (hc : ContactBound X (3/10)) :
     ∃ a : ℝ, |a| < 1 ∧ (∀ n, moment n (depthConfig a a) ≤ moment n X) ∧
       (¬ Congruent X (depthConfig a a) →
@@ -317,7 +382,7 @@ private lemma moment_compare (X : Config) (hx : Valid X) (hm : MirrorFixedCount 
   have hc' : ContactBound Y (3/10) := fun i j ne => hc _ _ (σ.injective.ne ne)
   let a := - (ip Y 0 1 + ip Y 0 3) / 2
   obtain ⟨h,hproj⟩ := entries hy.1 hn ho h4 h2
-  obtain ⟨ha,hall,he⟩ := compare_edges (a := a) hy h hc' hu hv
+  obtain ⟨ha,hall,he⟩ := compare_edges (a := a) E hy h hc' hu hv
     (by unfold a; ring) rfl rfl (by ring) (by unfold a; linarith only [hproj])
   have hcon : Congruent Y X := (Foundation.f7.congruent_iff Y X).mpr ⟨σ,fun _ _ => rfl⟩
   have eq (k : ℕ) : moment k Y = moment k X :=
@@ -329,7 +394,6 @@ private lemma moment_compare (X : Config) (hx : Valid X) (hm : MirrorFixedCount 
   refine (Foundation.f7.congruent_iff _ _).mpr ⟨σ.symm,fun i j => ?_⟩
   rw [← he k hk hle]
   simp only [ip,Y,Equiv.apply_symm_apply]
-
 
 /-! Secants suffice for both depth endpoints. In particular no derivative
 at the antipodal edge, or even on the open interval, is needed here. -/
@@ -360,33 +424,39 @@ private lemma small_step {m r : ℝ} (hm : 0 < m) (hr : 0 < r) :
   obtain ⟨t,ht,ht'⟩ := exists_between (lt_min (by norm_num : (0:ℝ) < 1/2) (div_pos hr hm))
   exact ⟨t,ht,(lt_min_iff.mp ht').1,(lt_div_iff₀ hm).mp (lt_min_iff.mp ht').2⟩
 
-private lemma square_min {f : ℝ → ℝ} (hf : StrictMonoOn f physicalInterval)
+private lemma square_pos {f : ℝ → ℝ} (hf : StrictMonoOn f physicalInterval)
     (hconv : ConvexOn ℝ physicalInterval f) {a : ℝ} (ha : |a| < 1)
     (hmin : ∀ b : ℝ, |b| < 1 → depthEnergy f a a ≤ depthEnergy f b b) :
-    0 < a ∧ a < 1/2 := by
+    0 < a := by
   have h := abs_lt.mp ha
   have ha' : -a ∈ physicalInterval := ⟨by linarith [h.2],by linarith [h.1]⟩
   have h0 : (-1:ℝ) ∈ physicalInterval := ⟨le_rfl,by norm_num⟩
-  have hpos : 0 < a := by
-    rcases lt_trichotomy a 0 with hn | rfl | hp
-    · have hne := hf (show a ∈ physicalInterval from ⟨h.1.le,h.2⟩) ha' (by linarith)
-      have hc := hmin (-a) (by rwa [abs_neg])
-      simp only [depthEnergy,neg_neg,neg_mul_neg,neg_sq] at hc
-      linarith
-    · have hz : (0:ℝ) ∈ physicalInterval := ⟨by norm_num,by norm_num⟩
-      obtain ⟨m,hm,em,sm⟩ := secant hf hconv h0 hz (by norm_num)
-      obtain ⟨n,hn,_,sn⟩ := secant hf hconv hz
-        (show (1/2:ℝ) ∈ physicalInterval from ⟨by norm_num,by norm_num⟩) (by norm_num)
-      obtain ⟨t,ht,ht',htm⟩ := small_step (add_pos hm hn) hm
-      have hc := hmin t (by rw [abs_of_pos ht]; linarith)
-      norm_num [depthEnergy,← sq] at hc
-      have h1 := sm (-t) (by linarith) (by linarith)
-      have h2 := sn (t^2) (sq_nonneg _) (by nlinarith)
-      have h3 := sm (2*t^2-1) (by nlinarith) (by nlinarith)
-      exfalso
-      linarith only [hc,em,h1,h2,h3,mul_lt_mul_of_pos_left htm ht]
-    · exact hp
-  refine ⟨hpos,?_⟩
+  rcases lt_trichotomy a 0 with hn | rfl | hp
+  · have hne := hf (show a ∈ physicalInterval from ⟨h.1.le,h.2⟩) ha' (by linarith)
+    have hc := hmin (-a) (by rwa [abs_neg])
+    simp only [depthEnergy,neg_neg,neg_mul_neg,neg_sq] at hc
+    linarith
+  · have hz : (0:ℝ) ∈ physicalInterval := ⟨by norm_num,by norm_num⟩
+    obtain ⟨m,hm,em,sm⟩ := secant hf hconv h0 hz (by norm_num)
+    obtain ⟨n,hn,_,sn⟩ := secant hf hconv hz
+      (show (1/2:ℝ) ∈ physicalInterval from ⟨by norm_num,by norm_num⟩) (by norm_num)
+    obtain ⟨t,ht,ht',htm⟩ := small_step (add_pos hm hn) hm
+    have hc := hmin t (by rw [abs_of_pos ht]; linarith)
+    norm_num [depthEnergy,← sq] at hc
+    have h1 := sm (-t) (by linarith) (by linarith)
+    have h2 := sn (t^2) (sq_nonneg _) (by nlinarith)
+    have h3 := sm (2*t^2-1) (by nlinarith) (by nlinarith)
+    exfalso
+    linarith only [hc,em,h1,h2,h3,mul_lt_mul_of_pos_left htm ht]
+  · exact hp
+
+private lemma secant_upper {f : ℝ → ℝ} (hf : StrictMonoOn f physicalInterval)
+    (hconv : ConvexOn ℝ physicalInterval f) {a : ℝ} (ha : |a| < 1)
+    (hmin : ∀ b : ℝ, |b| < 1 → depthEnergy f a a ≤ depthEnergy f b b) :
+    a < 1/2 := by
+  have h := abs_lt.mp ha
+  have ha' : -a ∈ physicalInterval := ⟨by linarith [h.2],by linarith [h.1]⟩
+  have h0 : (-1:ℝ) ∈ physicalInterval := ⟨le_rfl,by norm_num⟩
   by_contra! hhalf
   have hs : a^2 < 1 := by nlinarith [h.2]
   obtain ⟨m,hm,em,sm⟩ := secant hf hconv ha'
@@ -403,7 +473,6 @@ private lemma square_min {f : ℝ → ℝ} (hf : StrictMonoOn f physicalInterval
   have h5 := mul_nonneg (show 0 ≤ 2*a-t-1/2 by linarith) (mul_pos ht hn).le
   linarith only [hc,em,en,h1,h2,h3,h4,h5,mul_lt_mul_of_pos_left htm ht]
 
-
 private lemma pyramid_mirror (a : ℝ) : MirrorSymmetric (depthConfig a a) := by
   refine ⟨![1,0,0],Equiv.swap 1 2,by norm_num [dot,Fin.sum_univ_succ],?_⟩
   intro i
@@ -411,11 +480,55 @@ private lemma pyramid_mirror (a : ℝ) : MirrorSymmetric (depthConfig a a) := by
   fin_cases i <;> fin_cases k <;>
     norm_num [reflect,depthConfig,dot,Fin.sum_univ_succ,Equiv.swap_apply_def] <;> ring
 
-theorem g6 : OneFixedReduction where
-  momentCompare := moment_compare
+/-- A fixed competitor, uniform in both the exponent and the original depth.
+From degree three on, the four large sides alone pay for all ten trial edges. -/
+theorem quarter_strict {a : ℝ} (ha : |a| < 1) (hh : 1/2 ≤ a) (n : ℕ) (hn : 0 < n) :
+    moment n (depthConfig (1/4) (1/4)) < moment n (depthConfig a a) := by
+  rw [(square_edges (by norm_num : |(1/4:ℝ)| < 1)).sum,(square_edges ha).sum]
+  have hs : 1/4 ≤ a^2 := by nlinarith
+  have he : 0 < 1-a := sub_pos.mpr (abs_lt.mp ha).2
+  match n with
+  | 0 => omega
+  | 1 => norm_num; nlinarith
+  | 2 =>
+    have h4 := pow_le_pow_left₀ (by norm_num : (0:ℝ) ≤ 1/4) hs 2
+    norm_num
+    linarith only [hs,h4,sq_nonneg (2*a-1)]
+  | k+3 =>
+    have bound (t : ℝ) (h0 : 0 ≤ t) (ht : t ≤ 5/4) :
+        t^(k+3) ≤ (5/4)^k * t^3 := by
+      rw [pow_add]
+      exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ h0 ht k) (by positivity)
+    have h := pow_le_pow_left₀ (by norm_num : (0:ℝ) ≤ 5/4) (by linarith : 5/4 ≤ 1+a^2) (k+3)
+    rw [pow_add] at h
+    have hp : 0 < (5/4:ℝ)^k := by positivity
+    linarith only [h,hp,pow_nonneg he.le (k+3),pow_nonneg (by positivity : 0 ≤ 2*a^2) (k+3),
+      bound (1-1/4) (by norm_num) (by norm_num),
+      bound (2*(1/4)^2) (by norm_num) (by norm_num),
+      bound (1+(1/4)^2) (by norm_num) (by norm_num)]
+
+private lemma quarter_upper {f : ℝ → ℝ} {c : ℕ → ℝ} (hf : SeriesData f c)
+    (hp : PositiveAtLeast 2 c) {a : ℝ} (ha : |a| < 1)
+    (hmin : ∀ b : ℝ, |b| < 1 → depthEnergy f a a ≤ depthEnergy f b b) : a < 1/2 := by
+  by_contra! hh
+  have hq : |(1/4:ℝ)| < 1 := by norm_num
+  have he := hmin _ hq
+  rw [← Foundation.f1.depthEnergy_eq f a a ha.le ha.le,
+    ← Foundation.f1.depthEnergy_eq f _ _ hq.le hq.le] at he
+  obtain ⟨k,hk,hc⟩ := hp
+  apply he.not_gt
+  refine Foundation.f2.energyStrict f c _ _ hf (Foundation.f1.depthValid _ _ ha ha)
+    (Foundation.f1.depthValid _ _ hq hq) ?_ ⟨k,hc,quarter_strict ha hh k (by omega)⟩
+  intro j
+  rcases Nat.eq_zero_or_pos j with rfl | hj
+  · simp [moment]
+  · exact (quarter_strict ha hh j hj).le
+
+private lemma reduce_square (E : Estimates) : OneFixedReduction where
+  momentCompare := moment_compare E
   minimizer := by
     intro f c X hf hp hmin hm hc
-    obtain ⟨a,ha,hall,hstrict⟩ := moment_compare X hmin.1 hm hc
+    obtain ⟨a,ha,hall,hstrict⟩ := moment_compare E X hmin.1 hm hc
     have lower (b : ℝ) (hb : |b| < 1) : energy f X ≤ energy f (depthConfig b b) :=
       hmin.2.2 _ (Foundation.f1.depthValid b b hb hb) (pyramid_mirror b)
     have hcon : Congruent X (depthConfig a a) := by
@@ -428,8 +541,25 @@ theorem g6 : OneFixedReduction where
       rw [← Foundation.f1.depthEnergy_eq f a a ha.le ha.le,
         ← Foundation.f1.depthEnergy_eq f b b hb.le hb.le,← Foundation.f1.congruentEnergy f _ _ hcon]
       exact lower b hb
-    obtain ⟨hl,hr⟩ := square_min h.2.2.1 h.2.2.2.1.convexOn ha hbest
-    exact ⟨a,hl,hr,hcon⟩
+    have hl := square_pos h.2.2.1 h.2.2.2.1.convexOn ha hbest
+    exact ⟨a,hl,E.upper hf hp ha hbest,hcon⟩
+
+/-- Keep the actual four sides, lift by the tangent bound and use secants at both ends. -/
+theorem g6 : OneFixedReduction := reduce_square {
+  powers := square_tangent
+  base := fun hx hy hz hd hs _ => sides hx hy hz hd hs
+  upper := fun hf hp => by
+    have h := Foundation.f2.strictness _ _ hf hp
+    intro a ha hbest
+    exact secant_upper h.2.2.1 h.2.2.2.1.convexOn ha hbest
+}
+
+/-- First project the same-side pair, use the slack recurrence, and compare to depth 1/4. -/
+theorem g6_projected : OneFixedReduction := reduce_square {
+  powers := power_recurrence
+  base := fun hx hy hz hd _ hp => projected_sides hx hy hz hd hp
+  upper := quarter_upper
+}
 
 end
 end FivePointMonotone.Solutions.Geometry
