@@ -85,11 +85,11 @@ lemma higher {X : Config} (hX : Valid X) {e : Fin 5 × Fin 5} (he : e ∈ pairs)
   exact add_le_add_right (div_le_div_of_nonneg_left (by norm_num) (by positivity)
     (pow_le_pow_right₀ (by norm_num) (by omega))) _
 
-/-- A contact criterion with no sharp equality hypotheses.
-It suffices to bound the first k moments at just the configuration in question. -/
-theorem contact {f : ℝ → ℝ} {c : ℕ → ℝ} {X : Config} {a : ℝ} {k : ℕ}
+/-- A positive coefficient suffices if its order lies above k or if
+its moment already has a rigid equality case. -/
+theorem contact_at {f : ℝ → ℝ} {c : ℕ → ℝ} {X : Config} {a : ℝ} {k : ℕ}
     (ha : 0 ≤ a) (hk : 0 < k) (hgap : 9 * loss k < (1+a)^k * a)
-    (hf : SeriesData f c) (hc : PositiveAtLeast (k+1) c) (hX : Valid X)
+    (hf : SeriesData f c) (hc : ∃ n, 0 < c n ∧ (k < n ∨ MomentBound n)) (hX : Valid X)
     (hle : energy f X ≤ energy f tbp)
     (hlow : ∀ n, n ≤ k → moment n tbp ≤ moment n X) : ContactBound X a := by
   have step (i j : Fin 5) (hij : i < j) : ip X i j < a := by
@@ -101,14 +101,42 @@ theorem contact {f : ℝ → ℝ} {c : ℕ → ℝ} {X : Config} {a : ℝ} {k : 
       rcases le_or_gt n k with hn | hn
       · exact hlow n hn
       · exact (h n hn).le
-    · obtain ⟨n, hn, hp⟩ := hc
-      exact ⟨n, hp, h n hn⟩
+    · obtain ⟨n, hp, hn⟩ := hc
+      refine ⟨n, hp, ?_⟩
+      rcases hn with hn | hn
+      · exact h n hn
+      obtain ⟨hb, heq⟩ := hn X hX.1
+      refine lt_of_le_of_ne hb fun he' => ?_
+      have hm : moment (k+1) X = moment (k+1) tbp :=
+        f1.congruentEnergy (fun t => (1+t)^(k+1)) _ _ (heq.mp he'.symm)
+      exact (h _ le_rfl).ne hm.symm
   intro i j hij
   rcases lt_or_gt_of_ne hij with h | h
   · exact step i j h
   · have heq : ip X i j = ip X j i := by simp [ip, dot, mul_comm]
     rw [heq]
     exact step j i h
+
+/-- A contact criterion with no sharp equality hypotheses.
+It suffices to bound the first k moments at just the configuration in question. -/
+theorem contact {f : ℝ → ℝ} {c : ℕ → ℝ} {X : Config} {a : ℝ} {k : ℕ}
+    (ha : 0 ≤ a) (hk : 0 < k) (hgap : 9 * loss k < (1+a)^k * a)
+    (hf : SeriesData f c) (hc : PositiveAtLeast (k+1) c) (hX : Valid X)
+    (hle : energy f X ≤ energy f tbp)
+    (hlow : ∀ n, n ≤ k → moment n tbp ≤ moment n X) : ContactBound X a := by
+  obtain ⟨n, hn, hp⟩ := hc
+  exact contact_at ha hk hgap hf ⟨n, hp, Or.inl hn⟩ hX hle hlow
+
+lemma select {k : ℕ} (h3 : LowMomentBounds) {c : ℕ → ℝ} (hc : PositiveAtLeast 2 c)
+    (more : ∀ n, 5 ≤ n → n ≤ k → MomentBound n) :
+    ∃ n, 0 < c n ∧ (k < n ∨ MomentBound n) := by
+  obtain ⟨n, hn, hp⟩ := hc
+  refine ⟨n, hp, or_iff_not_imp_left.mpr fun h => ?_⟩
+  rcases (show n = 2 ∨ n = 3 ∨ n = 4 ∨ 5 ≤ n by omega) with rfl | rfl | rfl | hn'
+  · exact h3.second
+  · exact h3.third
+  · exact h3.fourth
+  · exact more n hn' (not_lt.mp h)
 
 lemma low {X : Config} (hX : Valid X) (h3 : LowMomentBounds) :
     ∀ n : ℕ, n ≤ 4 → moment n tbp ≤ moment n X := by
@@ -126,14 +154,20 @@ lemma low {X : Config} (hX : Valid X) (h3 : LowMomentBounds) :
 
 /-- Both rational cutoffs leave room to spare in the one-edge test. -/
 theorem four (h3 : LowMomentBounds) {f c X} (hf : SeriesData f c)
-    (hc : PositiveAtLeast 5 c) (hX : Valid X) (hle : energy f X ≤ energy f tbp) :
+    (hc : PositiveAtLeast 2 c) (hX : Valid X) (hle : energy f X ≤ energy f tbp) :
     ContactBound X (5/18) :=
-  contact (by norm_num) (k := 4) (by decide) (by norm_num [loss]) hf hc hX hle (low hX h3)
+  contact_at (by norm_num) (k := 4) (by decide) (by norm_num [loss]) hf
+    (select h3 hc (by intros; omega)) hX hle (low hX h3)
 
 theorem six (h3 : LowMomentBounds) (h5 : MomentBound 5) (h6 : MomentBound 6)
-    {f c X} (hf : SeriesData f c) (hc : PositiveAtLeast 7 c) (hX : Valid X)
+    {f c X} (hf : SeriesData f c) (hc : PositiveAtLeast 2 c) (hX : Valid X)
     (hle : energy f X ≤ energy f tbp) : ContactBound X (3/16) := by
-  refine contact (by norm_num) (k := 6) (by decide) (by norm_num [loss]) hf hc hX hle ?_
+  refine contact_at (by norm_num) (k := 6) (by decide) (by norm_num [loss]) hf
+    (select h3 hc ?_) hX hle ?_
+  · intro n hn hn'
+    rcases (show n = 5 ∨ n = 6 by omega) with rfl | rfl
+    · exact h5
+    · exact h6
   intro n hn
   by_cases h : n ≤ 4
   · exact low hX h3 n h
@@ -144,10 +178,12 @@ theorem six (h3 : LowMomentBounds) (h5 : MomentBound 5) (h6 : MomentBound 6)
 end ContactProof
 
 theorem f5_of (h3 : LowMomentBounds) : ContactBounds where
-  weaker _ _ _ hf hc hX hle i j hij :=
-    (ContactProof.four h3 hf hc hX hle i j hij).trans (by norm_num)
-  stronger h5 h6 _ _ _ hf hc hX hle i j hij :=
-    (ContactProof.six h3 h5 h6 hf hc hX hle i j hij).trans (by norm_num)
+  weaker _ _ _ hf hc hX hle i j hij := by
+    obtain ⟨n, hn, hp⟩ := hc
+    exact (ContactProof.four h3 hf ⟨n, by omega, hp⟩ hX hle i j hij).trans (by norm_num)
+  stronger h5 h6 _ _ _ hf hc hX hle i j hij := by
+    obtain ⟨n, hn, hp⟩ := hc
+    exact (ContactProof.six h3 h5 h6 hf ⟨n, by omega, hp⟩ hX hle i j hij).trans (by norm_num)
 
 end
 end FivePointMonotone.Solutions.Foundation
