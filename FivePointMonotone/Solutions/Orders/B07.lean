@@ -148,9 +148,8 @@ private theorem range'_eq_range_zero (n : Nat) : List.range' 0 n = List.range n 
       rw [List.range'_concat, List.range_succ, ih, Nat.zero_add, Nat.one_mul]
 
 private theorem foldl_max_lt_of_all_lt {a : Array Nat} {k : Nat} (hk : 0 < k)
-    (hall : a.all (· < k) = true) : a.foldl max 0 < k := by
+    (hall : ∀ i (hi : i < a.size), a[i] < k) : a.foldl max 0 < k := by
   rw [← Array.foldl_toList]
-  rw [Array.all_eq_true] at hall
   have hmem : ∀ x ∈ a.toList, x < k := by
     intro x hx
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
@@ -167,21 +166,26 @@ private theorem foldl_max_lt_of_all_lt {a : Array Nat} {k : Nat} (hk : 0 < k)
       have htl : ∀ x ∈ tl, x < k := fun x hx => hl x (List.mem_cons_of_mem _ hx)
       exact ih (max init hd) (max_lt hinit hhd) htl
 
+private theorem ite_yield {α : Type} (p : Prop) [Decidable p] (a b : α) :
+    (if p then (pure (ForInStep.yield a) : Id (ForInStep α)) else pure (ForInStep.yield b)) =
+      pure (ForInStep.yield (if p then a else b)) := by
+  by_cases h : p <;> simp [h]
+
 private theorem chain_toList_eq_of_lt_ten (q : RankOrder) (hm : q.foldl max 0 < 10) :
     (chain q).toList = chainList q (q.foldl max 0 + 1) := by
   unfold chain
   generalize q.foldl max 0 = m at hm ⊢
   match m, hm with
-  | 0, _ => rfl
-  | 1, _ => rfl
-  | 2, _ => rfl
-  | 3, _ => rfl
-  | 4, _ => rfl
-  | 5, _ => rfl
-  | 6, _ => rfl
-  | 7, _ => rfl
-  | 8, _ => rfl
-  | 9, _ => rfl
+  | 0, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 1, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 2, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 3, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 4, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 5, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 6, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 7, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 8, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
+  | 9, _ => simp [ite_yield, chainList, stepLevel, List.range, List.range', Id.run]
 
 private theorem realizes_eq_of_rank_eq {X : Config} {q : RankOrder} (hR : Realizes X q)
     {e f : Nat} (he : e < 10) (hf : f < 10) (h : q[e]! = q[f]!) :
@@ -210,7 +214,7 @@ private theorem foldl_max_ge_of_mem (a : Array Nat) (i : Nat) (hi : i < a.size) 
       have ⟨h1, h2⟩ := ih (max init hd)
       refine ⟨le_trans (le_max_left init hd) h1, ?_⟩
       rintro x (rfl | hx)
-      · exact le_trans (le_max_right init hd) h1
+      · exact le_trans (le_max_right init x) h1
       · exact h2 x hx
 
 private theorem array_getElem!_eq_chainList (q : RankOrder) (hm : q.foldl max 0 < 10) (r : Nat)
@@ -230,7 +234,7 @@ private theorem array_getElem!_eq_chainList (q : RankOrder) (hm : q.foldl max 0 
 private theorem exists_edge_of_level {q : RankOrder} (hv : validRank q = true)
     (r : Nat) (hr : r ≤ q.foldl max 0) :
     ∃ e < 10, q[e]! = r := by
-  have hall : q.all (· < 10) = true := by
+  have hall : ∀ i (hi : i < q.size), q[i] < 10 := by
     simp [validRank] at hv; exact hv.1.2
   have hm : q.foldl max 0 < 10 := foldl_max_lt_of_all_lt (by omega) hall
   have hs : sortedMasks (chain q) = true := by
@@ -333,7 +337,7 @@ theorem b07 : PrefixExpansion := by
   set m := q.foldl max 0 with hm_def
   have hqsize : q.size = 10 := by
     simp [validRank] at hValidRank; exact hValidRank.1.1
-  have hall : q.all (· < 10) = true := by
+  have hall : ∀ i (hi : i < q.size), q[i] < 10 := by
     simp [validRank] at hValidRank; exact hValidRank.1.2
   have hm_lt : m < 10 := foldl_max_lt_of_all_lt (by omega) hall
   have hsorted : sortedMasks (chain q) = true := by
