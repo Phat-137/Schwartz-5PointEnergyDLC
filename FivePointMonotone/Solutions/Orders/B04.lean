@@ -1,4 +1,5 @@
 import FivePointMonotone.TaskStatements.Lifts
+import FivePointMonotone.Solutions.Foundation.F5
 import FivePointMonotone.Solutions.Geometry.G11
 import Std.Data.HashMap.Lemmas
 
@@ -2296,14 +2297,23 @@ theorem twoFactorLift_of_contact
       intro r hr
       exact absurd hr List.not_mem_nil
 
-/-- Conditional `B04` theorem (`TwoFactorLift`) over the registered `F-4`, `F-5`, and `F-13` contracts.
-Once `f3` (`F-3`), `f4` (`F-4`), `f5` (`F-5`), and `f13` (`F-13`) are merged, instantiate directly via
-`theorem b04 : TwoFactorLift := b04_of f5 f4 f13`. -/
+/-- Conditional `B04` theorem (`TwoFactorLift`) over the registered `F-4`, `F-5`, and `F-13` contracts. -/
 theorem b04_of (h5 : ContactBounds) (hf4 : FifthMomentBound) (hf13 : SixthMomentBound) :
     TwoFactorLift :=
   twoFactorLift_of_contact
     (fun f c X hf hc7 hX hle => h5.stronger hf4 hf13 f c X hf hc7 hX hle)
     (fun f c X hf ⟨n, hn, hc_pos⟩ hX hle => h5.weaker f c X hf ⟨n, by omega, hc_pos⟩ hX hle)
+
+/-- Unconditional `B04` delivery (`TwoFactorLift`), closed directly via `F-5`'s uniform `3/16`
+local contact bound (`3/16 < 1/5` and `3/16 < 3/10`). -/
+theorem b04 : TwoFactorLift :=
+  twoFactorLift_of_contact
+    (fun _ _ _ hf ⟨n, hn, hc_pos⟩ hX hle i j hij =>
+      (Solutions.Foundation.ContactProof.local_contact hf ⟨n, by omega, hc_pos⟩ hX hle i j hij).trans
+        (by norm_num))
+    (fun _ _ _ hf ⟨n, hn, hc_pos⟩ hX hle i j hij =>
+      (Solutions.Foundation.ContactProof.local_contact hf ⟨n, by omega, hc_pos⟩ hX hle i j hij).trans
+        (by norm_num))
 
 end
 end FivePointMonotone.Solutions.Orders
