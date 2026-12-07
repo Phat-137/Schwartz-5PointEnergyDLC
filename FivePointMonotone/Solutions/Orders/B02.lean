@@ -1,4 +1,4 @@
-import FivePointMonotone.Solutions.Orders.B02.PlainChecks
+import FivePointMonotone.Solutions.Orders.B02.PacketChecks
 
 namespace FivePointMonotone.Solutions.Orders
 
@@ -52,5 +52,14 @@ theorem b02_geometric : AllBatchesAccepted ↔ Fast.GeometricResiduals :=
 
 theorem b02_conditional (arithmetic : ThreeFactorResiduals) : AllBatchesAccepted :=
   b02_three.mpr arithmetic
+
+/-- Splitting by packet leaves precisely the as yet unaccounted
+strengthened witnesses of the fourth array. -/
+theorem b02_rest04 : AllBatchesAccepted ↔ Reinforced.Residuals04 :=
+  b02_three.trans Packets.iff_rest04
+
+/-- A second assembly, first splitting across all packets by model. -/
+theorem b02_by_model (h : Reinforced.Residuals04) : AllBatchesAccepted :=
+  b02_iff.mpr (Ordinary.reduced.mpr (Reinforced.by_model h))
 
 end FivePointMonotone.Solutions.Orders
