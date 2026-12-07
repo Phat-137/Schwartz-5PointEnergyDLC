@@ -1,0 +1,54 @@
+name: Reproduce the three DLC theorems from a clean checkout
+
+on:
+  push:
+    branches: [verify/dlc-readme-clean]
+
+permissions:
+  contents: read
+
+jobs:
+  clean-replay:
+    name: Run the README verification commands
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install Elan on the clean runner
+        run: |
+          git --version
+          python --version
+          nproc
+          free -h
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Clone and pin the README proof snapshot
+        run: |
+          git clone https://github.com/Phat-137/Schwartz-5PointEnergyDLC.git
+          cd Schwartz-5PointEnergyDLC
+          git checkout --detach b16602067b54889d656004d305b8718b846ad15f
+          git rev-parse HEAD
+          test ! -d .lake/build
+          /usr/bin/time -p lean --version
+      - name: Download the Mathlib cache
+        working-directory: Schwartz-5PointEnergyDLC
+        run: /usr/bin/time -p lake exe cache get
+      - name: Verify the candidate table and 14 input files
+        working-directory: Schwartz-5PointEnergyDLC
+        run: /usr/bin/time -p python scripts/verify_task.py --input-integrity
+      - name: Rebuild and audit M-3
+        working-directory: Schwartz-5PointEnergyDLC
+        run: |
+          /usr/bin/time -p python scripts/verify_task.py M-3 --closed 2>&1 | tee "$RUNNER_TEMP/m3.log"
+          grep -F 'Verified task type and transitive axioms for FivePointMonotone.Solutions.Main.m3.' "$RUNNER_TEMP/m3.log"
+      - name: Rebuild and audit M-1
+        working-directory: Schwartz-5PointEnergyDLC
+        run: |
+          /usr/bin/time -p python scripts/verify_task.py M-1 --closed 2>&1 | tee "$RUNNER_TEMP/m1.log"
+          grep -F 'Verified task type and transitive axioms for FivePointMonotone.Solutions.Main.m1.' "$RUNNER_TEMP/m1.log"
+      - name: Rebuild and audit M-2
+        working-directory: Schwartz-5PointEnergyDLC
+        run: |
+          /usr/bin/time -p python scripts/verify_task.py M-2 --closed 2>&1 | tee "$RUNNER_TEMP/m2.log"
+          grep -F 'Verified task type and transitive axioms for FivePointMonotone.Solutions.Main.m2.' "$RUNNER_TEMP/m2.log"
