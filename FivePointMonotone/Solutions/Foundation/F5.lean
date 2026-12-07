@@ -1,4 +1,4 @@
-import FivePointMonotone.Solutions.Foundation.F2
+import FivePointMonotone.Solutions.Foundation.F5.Checked
 
 namespace FivePointMonotone.Solutions.Foundation
 open FivePointMonotone FivePointMonotone.Foundation
@@ -184,6 +184,76 @@ theorem f5_of (h3 : LowMomentBounds) : ContactBounds where
   stronger h5 h6 _ _ _ hf hc hX hle i j hij := by
     obtain ⟨n, hn, hp⟩ := hc
     exact (ContactProof.six h3 h5 h6 hf ⟨n, by omega, hp⟩ hX hle i j hij).trans (by norm_num)
+
+namespace ContactProof
+
+open ContactSOS Equiv
+
+/-- The large edge pays for every moment separately. Only orders two
+through six need the local certificates. -/
+theorem strict {X : Config} (hx : Valid X) (hu : 3/16 ≤ ip X 0 1) :
+    ∀ k : ℕ, 2 ≤ k → moment k tbp < moment k X := by
+  have h6 := strict_of_check (n := 6) (by decide) (by decide) checked6 hx hu
+  intro k hk
+  by_cases h : k ≤ 6
+  · interval_cases k
+    · exact strict_of_check (by decide) (by decide) checked2 hx hu
+    · exact strict_of_check (by decide) (by decide) checked3 hx hu
+    · exact strict_of_check (by decide) (by decide) checked4 hx hu
+    · exact strict_of_check (by decide) (by decide) checked5 hx hu
+    · exact h6
+  exact higher hx (e := (0,1)) (by decide) (by norm_num) hu (k := 6) (by decide)
+    (by norm_num [loss]) h6.le k (by omega)
+
+/-- No global low-moment bound is needed, and a single strictly positive
+coefficient in any degree from two on already suffices. -/
+theorem local_contact {f : ℝ → ℝ} {c : ℕ → ℝ} {X : Config} (hf : SeriesData f c)
+    (hp : PositiveAtLeast 2 c) (hx : Valid X) (hle : energy f X ≤ energy f tbp) :
+    ContactBound X (3/16) := by
+  intro i j hij
+  by_contra! h
+  let τ := Equiv.swap 0 i
+  let σ := (Equiv.swap 1 (τ j)).trans τ
+  have hn : τ j ≠ 0 := by
+    rw [← show τ i = 0 from swap_apply_right _ _]
+    exact τ.injective.ne hij.symm
+  have hi : σ 0 = i := by
+    change τ (Equiv.swap 1 (τ j) 0) = i
+    rw [swap_apply_of_ne_of_ne (by decide) hn.symm]
+    exact swap_apply_left _ _
+  have hj : σ 1 = j := by
+    change τ (Equiv.swap 1 (τ j) 1) = j
+    rw [swap_apply_left]
+    exact swap_apply_self _ _ _
+  let Y := X ∘ σ
+  have hy : Valid Y := ⟨fun l => hx.1 _,hx.2.comp σ.injective⟩
+  have hu : 3/16 ≤ ip Y 0 1 := by
+    change 3/16 ≤ ip X (σ 0) (σ 1)
+    rwa [hi,hj]
+  have he : Congruent Y X := ⟨1,σ,by simp,fun _ => (Matrix.one_mulVec _).symm⟩
+  rw [← f1.congruentEnergy f _ _ he] at hle
+  obtain ⟨n,hn,hp⟩ := hp
+  refine hle.not_gt (f2.energyStrict f c Y tbp hf hy f1.tbpValid
+    ?_ ⟨n,hp,strict hy hu n hn⟩)
+  intro k
+  match k with
+  | 0 => simp [moment]
+  | 1 =>
+    rw [f1.momentT _ (by decide), f1.momentOne _ hy.1]
+    have hs : 0 ≤ dot (centroidSum Y) (centroidSum Y) :=
+      Finset.sum_nonneg fun _ _ => mul_self_nonneg _
+    linarith
+  | k+2 => exact (strict hy hu _ (by omega)).le
+
+end ContactProof
+
+theorem f5 : ContactBounds where
+  weaker _ _ _ hf hc hX hle i j hij := by
+    obtain ⟨n,hn,hp⟩ := hc
+    exact (ContactProof.local_contact hf ⟨n,by omega,hp⟩ hX hle i j hij).trans (by norm_num)
+  stronger _ _ _ _ _ hf hc hX hle i j hij := by
+    obtain ⟨n,hn,hp⟩ := hc
+    exact (ContactProof.local_contact hf ⟨n,by omega,hp⟩ hX hle i j hij).trans (by norm_num)
 
 end
 end FivePointMonotone.Solutions.Foundation
