@@ -1,4 +1,4 @@
-import FivePointMonotone.Solutions.Orders.B02.TwoChecks
+import FivePointMonotone.Solutions.Orders.B02.PlainChecks
 
 namespace FivePointMonotone.Solutions.Orders
 
@@ -44,6 +44,11 @@ theorem b02_iff : AllBatchesAccepted ↔ Residuals := by
 
 theorem b02_three : AllBatchesAccepted ↔ ThreeFactorResiduals :=
   b02_iff.trans Two.reduced
+
+/-- After the two-factor and plain three-factor checks, only triples
+with geometric inequalities remain, in the original fourteen arrays. -/
+theorem b02_geometric : AllBatchesAccepted ↔ Fast.GeometricResiduals :=
+  b02_iff.trans Fast.reduced
 
 theorem b02_conditional (arithmetic : ThreeFactorResiduals) : AllBatchesAccepted :=
   b02_three.mpr arithmetic
