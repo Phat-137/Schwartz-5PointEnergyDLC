@@ -1,32 +1,4 @@
-import FivePointMonotone.Solutions.Foundation.F4.Part00
-import FivePointMonotone.Solutions.Foundation.F4.Part01
-import FivePointMonotone.Solutions.Foundation.F4.Part02
-import FivePointMonotone.Solutions.Foundation.F4.Part03
-import FivePointMonotone.Solutions.Foundation.F4.Part04
-import FivePointMonotone.Solutions.Foundation.F4.Part05
-import FivePointMonotone.Solutions.Foundation.F4.Part06
-import FivePointMonotone.Solutions.Foundation.F4.Part07
-import FivePointMonotone.Solutions.Foundation.F4.Part08
-import FivePointMonotone.Solutions.Foundation.F4.Part09
-import FivePointMonotone.Solutions.Foundation.F4.Part10
-import FivePointMonotone.Solutions.Foundation.F4.Part11
-import FivePointMonotone.Solutions.Foundation.F4.Part12
-import FivePointMonotone.Solutions.Foundation.F4.Part13
-import FivePointMonotone.Solutions.Foundation.F4.Part14
-import FivePointMonotone.Solutions.Foundation.F4.Part15
-import FivePointMonotone.Solutions.Foundation.F4.Part16
-import FivePointMonotone.Solutions.Foundation.F4.Part17
-import FivePointMonotone.Solutions.Foundation.F4.Part18
-import FivePointMonotone.Solutions.Foundation.F4.Part19
-import FivePointMonotone.Solutions.Foundation.F4.Part20
-import FivePointMonotone.Solutions.Foundation.F4.Part21
-import FivePointMonotone.Solutions.Foundation.F4.Part22
-import FivePointMonotone.Solutions.Foundation.F4.Part23
-import FivePointMonotone.Solutions.Foundation.F4.Part24
-import FivePointMonotone.Solutions.Foundation.F4.Part25
-import FivePointMonotone.Solutions.Foundation.F4.Part26
-import FivePointMonotone.Solutions.Foundation.F4.Part27
-import FivePointMonotone.Solutions.Foundation.F4.Part28
+import FivePointMonotone.Solutions.Foundation.F4.Part41
 
 namespace FivePointMonotone.Solutions.Foundation
 
