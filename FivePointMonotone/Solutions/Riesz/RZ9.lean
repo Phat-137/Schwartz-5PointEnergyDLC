@@ -1,5 +1,6 @@
 import FivePointMonotone.TaskStatements.Riesz
 import FivePointMonotone.Solutions.Foundation.F1
+import FivePointMonotone.Solutions.Riesz.RZ17
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 import Mathlib.Analysis.SpecialFunctions.Pow.Continuity
 import Mathlib.MeasureTheory.Function.L1Space.Integrable
@@ -274,6 +275,9 @@ theorem rz9_of (h17 : RationalKernelMinimum) : NegativePhaseTransition := by
     refine ⟨hX, fun Y hY => ?_⟩
     rw [FivePointMonotone.Solutions.Foundation.f1.congruentEnergy _ X tbp hcong]
     exact (rz9_compare h17 hα0 hα1 hY).1
+
+/-- RZ-9. -/
+theorem rz9 : NegativePhaseTransition := rz9_of rz17
 
 end
 
