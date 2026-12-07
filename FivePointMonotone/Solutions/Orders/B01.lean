@@ -1,4 +1,4 @@
-import FivePointMonotone.Solutions.Orders.B01.Screen
+import FivePointMonotone.Solutions.Orders.B01.Decimal
 
 namespace FivePointMonotone.Solutions.Orders
 
@@ -66,6 +66,16 @@ any candidate keys into the enumeration or its proof. -/
 theorem canonical_length : canonical.length = 15850 :=
   (List.mergeSort_perm _ _).length_eq.trans (pop_accepted.symm.trans population)
 
+namespace Decimal
+
+/-- The actual quoted orders satisfy the full mathematical specification. -/
+theorem specification : registered.Nodup ∧ registered.length = 15850 ∧
+    ∀ q : RankOrder, eligible q = true ↔ q ∈ registered :=
+  ⟨listed.nodup_iff.mpr nodup,listed.length_eq.trans canonical_length,
+    fun q => (exact_keys q).trans listed.mem_iff.symm⟩
+
+end Decimal
+
 end Enumeration
 
 /-- The only remaining input is the readback of the file, up to permutation. -/
@@ -82,5 +92,10 @@ theorem b01_iff : EnumerationComplete ↔
 
 theorem b01_of (read : decodeIndex candidateText = .ok Enumeration.canonical) :
     EnumerationComplete := b01_iff.mpr ⟨_,read,List.Perm.refl _⟩
+
+/-- At the file interface, only the parser equation remains. The order in
+which the rows are enumerated is irrelevant. -/
+theorem b01_from_registered (read : decodeIndex candidateText = .ok Enumeration.Decimal.registered) :
+    EnumerationComplete := b01_iff.mpr ⟨_,read,Enumeration.Decimal.listed⟩
 
 end FivePointMonotone.Solutions.Orders
