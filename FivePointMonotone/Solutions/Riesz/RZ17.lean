@@ -1,7 +1,16 @@
 import FivePointMonotone.TaskStatements.Riesz
 import FivePointMonotone.Solutions.Foundation.F1
 import FivePointMonotone.Solutions.Foundation.F12
-import FivePointMonotone.Solutions.Foundation.F3
+import FivePointMonotone.Solutions.Foundation.F3Bound2
+import FivePointMonotone.Solutions.Foundation.F3Bound3
+import FivePointMonotone.Solutions.Foundation.F3Cross2A
+import FivePointMonotone.Solutions.Foundation.F3Cross2B
+import FivePointMonotone.Solutions.Foundation.F3Cross2C
+import FivePointMonotone.Solutions.Foundation.F3Cross2D
+import FivePointMonotone.Solutions.Foundation.F3Cross3A
+import FivePointMonotone.Solutions.Foundation.F3Cross3B
+import FivePointMonotone.Solutions.Foundation.F3Cross3C
+import FivePointMonotone.Solutions.Foundation.F3Cross3D
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.LinearCombination
@@ -17,6 +26,9 @@ For `u ≥ 4` the kernel `t ↦ (u - q)⁻¹`, `q = 2 + 2t`, is bounded below by
 edge of the triangular bipyramid (R29).  After subtracting the value at `q = 0`, the quartic is the
 mixed kernel `K(q)` plus nonnegative multiples of `q`, `q²`, `q³`, so F-12 and the moment bounds
 give the comparison, strictly unless the configuration is the bipyramid.
+
+Only the second and third moment bounds of F-3 are used, so the closed theorem imports just the
+F-3 modules for those two moments and not the fourth-moment certificate.
 -/
 
 namespace FivePointMonotone.Solutions.Riesz
@@ -126,7 +138,8 @@ theorem rz17_tbp_W : ∀ p ∈ pairs, rz17W (2 * (1 + ip tbp p.1 p.2)) = 0 := by
 
 /-- The energy comparison: for a valid configuration the rational-kernel energy exceeds that of the
 bipyramid by at least `(K-energy difference) / W(u)`. -/
-theorem rz17_compare (h3 : LowMomentBounds) {u : ℝ} (hu : 4 ≤ u) {X : Config} (hX : Valid X) :
+theorem rz17_compare (h2 : MomentBound 2) (h3 : MomentBound 3) {u : ℝ} (hu : 4 ≤ u) {X : Config}
+    (hX : Valid X) :
     energy (rationalKernel u) tbp + (mixedEnergy X - mixedEnergy tbp) / rz17W u ≤
       energy (rationalKernel u) X := by
   have hW := rz17_W_pos hu
@@ -157,22 +170,22 @@ theorem rz17_compare (h3 : LowMomentBounds) {u : ℝ} (hu : 4 ≤ u) {X : Config
       unfold dot
       exact Finset.sum_nonneg fun k _ => mul_self_nonneg _
     linarith
-  have h2 := (h3.second X hS).1
-  have h3' := (h3.third X hS).1
+  have h2' := (h2 X hS).1
+  have h3' := (h3 X hS).1
   have hx : 0 ≤ u - 4 := by linarith
   have c3 : 0 ≤ 8 * (u - 4) := by positivity
   have c2 : 0 ≤ 4 * ((u - 4) ^ 2 + 2 * (u - 4)) := by positivity
   have c1 : 0 ≤ 2 * ((u - 4) ^ 3 + 6 * (u - 4) ^ 2 + 13 * (u - 4)) := by positivity
   have d3 := mul_le_mul_of_nonneg_left h3' c3
-  have d2 := mul_le_mul_of_nonneg_left h2 c2
+  have d2 := mul_le_mul_of_nonneg_left h2' c2
   have d1 := mul_le_mul_of_nonneg_left h1 c1
   rw [hT, ← add_div]
   refine le_trans ?_ hX'
   rw [div_le_div_iff_of_pos_right hW]
   linarith
 
-/-- RZ-17, assuming the moment bounds of F-3. -/
-theorem rz17_of (h3 : LowMomentBounds) : RationalKernelMinimum := by
+/-- RZ-17 from the second and third moment bounds. -/
+theorem rz17_of_moments (h2 : MomentBound 2) (h3 : MomentBound 3) : RationalKernelMinimum := by
   intro u hu X
   have hW := rz17_W_pos hu
   have hval := FivePointMonotone.Solutions.Foundation.f1.tbpValid
@@ -180,7 +193,7 @@ theorem rz17_of (h3 : LowMomentBounds) : RationalKernelMinimum := by
   · rintro ⟨hX, hmin⟩
     refine ⟨hX, ?_⟩
     have hle := hmin tbp hval
-    have hcmp := rz17_compare h3 hu hX
+    have hcmp := rz17_compare h2 h3 hu hX
     obtain ⟨hK, hiff⟩ := f12 X hX.1
     have hq : (mixedEnergy X - mixedEnergy tbp) / rz17W u ≤ 0 := by linarith
     have hK' : mixedEnergy X - mixedEnergy tbp ≤ 0 := by
@@ -191,13 +204,29 @@ theorem rz17_of (h3 : LowMomentBounds) : RationalKernelMinimum := by
   · rintro ⟨hX, hcong⟩
     refine ⟨hX, fun Y hY => ?_⟩
     rw [FivePointMonotone.Solutions.Foundation.f1.congruentEnergy _ X tbp hcong]
-    have hcmp := rz17_compare h3 hu hY
+    have hcmp := rz17_compare h2 h3 hu hY
     have hK := (f12 Y hY.1).1
     have : 0 ≤ (mixedEnergy Y - mixedEnergy tbp) / rz17W u := div_nonneg (by linarith) hW.le
     linarith
 
-/-- RZ-17. -/
-theorem rz17 : RationalKernelMinimum := rz17_of f3
+/-- RZ-17, assuming the moment bounds of F-3 (the registered conditional form). -/
+theorem rz17_of (h3 : LowMomentBounds) : RationalKernelMinimum :=
+  rz17_of_moments h3.second h3.third
+
+set_option maxRecDepth 100000 in
+/-- RZ-17.  The second and third moment bounds are assembled from the F-3 certificate rows exactly as
+in `f3`, without the fourth-moment rows. -/
+theorem rz17 : RationalKernelMinimum :=
+  rz17_of_moments
+    (LowGram.bound2
+      ⟨LowGram.nf2_14_spec, LowGram.nf2_15_spec, LowGram.nf2_16_spec, LowGram.nf2_17_spec,
+       LowGram.nf2_18_spec, LowGram.nf2_19_spec, LowGram.nf2_20_spec, LowGram.nf2_21_spec,
+       LowGram.nf2_22_spec, LowGram.nf2_23_spec, LowGram.nf2_24_spec, LowGram.nf2_25_spec⟩)
+    (LowGram.bound3
+      ⟨LowGram.nf3_3_spec, LowGram.nf3_7_spec, LowGram.nf3_8_spec, LowGram.nf3_9_spec,
+       LowGram.nf3_11_spec, LowGram.nf3_12_spec, LowGram.nf3_15_spec, LowGram.nf3_17_spec,
+       LowGram.nf3_20_spec, LowGram.nf3_21_spec, LowGram.nf3_22_spec, LowGram.nf3_23_spec,
+       LowGram.nf3_24_spec, LowGram.nf3_25_spec⟩)
 
 end
 
