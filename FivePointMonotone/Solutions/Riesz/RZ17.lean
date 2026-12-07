@@ -1,6 +1,7 @@
 import FivePointMonotone.TaskStatements.Riesz
 import FivePointMonotone.Solutions.Foundation.F1
 import FivePointMonotone.Solutions.Foundation.F12
+import FivePointMonotone.Solutions.Foundation.F3
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.LinearCombination
@@ -194,6 +195,9 @@ theorem rz17_of (h3 : LowMomentBounds) : RationalKernelMinimum := by
     have hK := (f12 Y hY.1).1
     have : 0 ≤ (mixedEnergy Y - mixedEnergy tbp) / rz17W u := div_nonneg (by linarith) hW.le
     linarith
+
+/-- RZ-17. -/
+theorem rz17 : RationalKernelMinimum := rz17_of f3
 
 end
 
