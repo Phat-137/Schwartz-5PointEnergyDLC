@@ -1,10 +1,9 @@
 import FivePointMonotone.Solutions.Main.M3.Balance
 import FivePointMonotone.TaskStatements.Main
-import FivePointMonotone.Solutions.Orders.B03
+import FivePointMonotone.TaskStatements.Coverage
 import FivePointMonotone.Solutions.Orders.B05
-import FivePointMonotone.Solutions.Orders.B04
 import FivePointMonotone.Solutions.Orders.B07
-import FivePointMonotone.Solutions.Orders.B08
+import FivePointMonotone.Solutions.Geometry.G12
 
 namespace FivePointMonotone.Solutions.Main
 open FivePointMonotone.Main FivePointMonotone.Foundation FivePointMonotone.Geometry
@@ -63,6 +62,34 @@ def Remaining : Prop :=
     ∃ w : Witness, approvedModel w.model = true ∧
       checkWitness w = true ∧ ∃ a ∈ w.claims.toList, a.ranks = q
 
+/-- Restrict the original coverage predicate without changing either the
+packets or the witness checker. The Boolean records the result of the
+Gram comparison on the unoriented representative. -/
+def Slice (parts : List (Array Witness)) (rejected : Bool) : Prop :=
+  ∀ q, eligible q = true → Balance.ruledOut q = rejected →
+    ∃ ws ∈ parts, ∃ w ∈ ws.toList, approvedModel w.model = true ∧
+      checkWitness w = true ∧ ∃ c ∈ w.claims.toList, c.ranks = q
+
+/-- The two slices must refer to *the same* decoded packets. In particular,
+a geometric exclusion alone does not prove a statement about file contents. -/
+theorem split_coverage (payloads : List String) :
+    CoverageBy payloads ↔ ∃ parts : List (Array Witness),
+      payloads.map decodeBatch = parts.map Except.ok ∧ Slice parts false ∧ Slice parts true := by
+  constructor
+  · rintro ⟨parts,read,all⟩
+    exact ⟨parts,read,fun q h _ => all q h,fun q h _ => all q h⟩
+  · rintro ⟨parts,read,keep,drop⟩
+    refine ⟨parts,read,?_⟩
+    intro q h
+    cases e : Balance.ruledOut q with
+    | false => exact keep q h e
+    | true => exact drop q h e
+
+theorem from_slice {parts : List (Array Witness)} (h : Slice parts false) : Remaining := by
+  intro q hq keep
+  obtain ⟨_,_,w,_,hw⟩ := h q hq keep
+  exact ⟨w,hw⟩
+
 theorem covered {payloads : List String} (hc : CoverageBy payloads) : Covered := by
   obtain ⟨_,_,h⟩ := hc
   intro q hq
@@ -81,9 +108,10 @@ lemma increments (expand : PrefixExpansion) {f : ℝ → ℝ} {X : Config} {q : 
 
 /-- Use the original orientation for the Gram test and the exact orientation
 selected by the witness when applying integer soundness. -/
-theorem exclude_remaining (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
+theorem exclude_remaining (geo : GeometricAdmissibility)
+    (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
     (cov : Remaining) (f : ℝ → ℝ) (X : Config) (hx : Outsider f X) : False := by
-  obtain ⟨π,q,hq,realize⟩ := Orders.b03 f X hx
+  obtain ⟨π,q,hq,realize⟩ := geo f X hx
   obtain ⟨hr₀,hm₀,⟨d₀⟩⟩ := realize false
   have keep : Balance.ruledOut q = false := Balance.survives hm₀.1.1 hr₀ d₀
   obtain ⟨w,hw,hcheck,a,ha,rfl⟩ := cov q hq keep
@@ -104,62 +132,41 @@ theorem exclude_remaining (two : TwoFactorLift) (three : ThreeFactorLift) (expan
     obtain ⟨y,hy⟩ := three _ _ _ _ hf hp hm d hr p _ hw hs h
     exact impossible y (by simpa [buildSystem,h] using hy)
 
-theorem exclude (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
+theorem exclude (geo : GeometricAdmissibility)
+    (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
     (cov : Covered) (f : ℝ → ℝ) (X : Config) (hx : Outsider f X) : False :=
-  exclude_remaining two three expand (fun q hq _ => cov q hq) f X hx
-
-/-- Both cutoffs used in the two-factor program follow from the same
-strict 3/16 bound. Use only the contact entry point of the two-factor proof. -/
-theorem two : TwoFactorLift := by
-  apply Orders.twoFactorLift_of_contact <;>
-    intro f c X hf hp hx he i j hij <;>
-    obtain ⟨n,hn,h⟩ := hp <;>
-    exact (Foundation.ContactProof.local_contact hf ⟨n,by omega,h⟩ hx he i j hij).trans
-      (by norm_num)
+  exclude_remaining geo two three expand (fun q hq _ => cov q hq) f X hx
 
 /-- At the mathematical interface one needs only one verified claim
 per surviving order. No hypothesis on the file format occurs here. -/
-theorem fromRemaining (two : TwoFactorLift) (three : ThreeFactorLift)
+theorem fromRemaining (geo : GeometricAdmissibility)
+    (two : TwoFactorLift) (three : ThreeFactorLift)
     (expand : PrefixExpansion) (cov : Remaining) : HighMinimumReduction := by
   intro f c hf hp
   have hp' : PositiveAtLeast 2 c := by obtain ⟨n,hle,h⟩ := hp; exact ⟨n,by omega,h⟩
   apply (classification_iff hf hp').mpr
   intro X hx
   by_contra h
-  exact exclude_remaining two three expand cov f X ⟨hx,h,c,hf.2,hf.1,hp⟩
+  exact exclude_remaining geo two three expand cov f X ⟨hx,h,c,hf.2,hf.1,hp⟩
 
-theorem fromClaims (two : TwoFactorLift) (three : ThreeFactorLift)
+theorem fromClaims (geo : GeometricAdmissibility)
+    (two : TwoFactorLift) (three : ThreeFactorLift)
     (expand : PrefixExpansion) (cov : Covered) : HighMinimumReduction :=
-  fromRemaining two three expand fun q hq _ => cov q hq
+  fromRemaining geo two three expand fun q hq _ => cov q hq
 
 end Reduction
 
 /-- The unspecialized form also works with any alternative lifts. -/
-theorem m3_of (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
+theorem m3_of (geo : GeometricAdmissibility)
+    (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
     {payloads : List String} (cov : CoverageBy payloads) : HighMinimumReduction :=
-  Reduction.fromClaims two three expand (Reduction.covered cov)
+  Reduction.fromClaims geo two three expand (Reduction.covered cov)
 
-theorem m3_of_claims (expand : PrefixExpansion) (cov : Reduction.Covered) :
-    HighMinimumReduction :=
-  Reduction.fromClaims Reduction.two Orders.b08 expand cov
-
-theorem m3_remaining (expand : PrefixExpansion) (cov : Reduction.Remaining) :
-    HighMinimumReduction :=
-  Reduction.fromRemaining Reduction.two Orders.b08 expand cov
-
-theorem m3_from_coverage (expand : PrefixExpansion) {payloads : List String}
-    (cov : CoverageBy payloads) : HighMinimumReduction :=
-  m3_of_claims expand (Reduction.covered cov)
-
-/-- Once the Gram comparison is made, only the surviving representatives
-need certificates. B07 supplies the expansion for either orientation. -/
-theorem m3_of_remaining (cov : Reduction.Remaining) : HighMinimumReduction :=
-  m3_remaining Orders.b07 cov
-
-/-- A complete set of accepted witnesses also suffices, without reference
-to the serialization or the partition of the input into batches. -/
-theorem m3_of_checked (cov : Reduction.Covered) : HighMinimumReduction :=
-  m3_of_claims Orders.b07 cov
+/-- The registered conditional statement uses the complete original coverage.
+The Gram comparison is internal to the proof and changes no input. -/
+theorem m3_conditional (geo : GeometricAdmissibility) (two : TwoFactorLift)
+    (coverage : CoverageComplete) (three : ThreeFactorLift) : HighMinimumReduction :=
+  m3_of geo two three Orders.b07 (payloads := coveragePayloads) coverage
 
 end
 end FivePointMonotone.Solutions.Main

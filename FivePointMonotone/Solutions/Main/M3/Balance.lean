@@ -1,8 +1,10 @@
-import FivePointMonotone.Solutions.Orders.B03
+import FivePointMonotone.TaskStatements.Lifts
+import FivePointMonotone.Solutions.Geometry.G20
+import Mathlib.Tactic.FinCases
 
 namespace FivePointMonotone.Solutions.Main.Balance
 
-open FivePointMonotone.Geometry OrderCertificate FivePointMonotone.Solutions.Orders
+open FivePointMonotone.Geometry OrderCertificate
 
 /-! A test using only the order of the edges. Each column of the
 Plücker matrix is orthogonal to *every* Gram row. Pick two rows per
@@ -47,6 +49,14 @@ def ruledOut (q : RankOrder) := choices.any (obstruction q)
 section
 variable {f : ℝ → ℝ} {X : Config} {q : RankOrder}
 
+private lemma edge_ok (i j : Vertex) (h : i ≠ j) : edge i j < 10 :=
+  (by decide : ∀ a b : Vertex, a ≠ b → edge a b < 10) i j h
+
+private lemma edge_ip (X : Config) (i j : Vertex) (h : i ≠ j) :
+    edgeInner X (edge i j) = ip X i j := by
+  have sym (a b) : ip X a b = ip X b a := by unfold ip dot; simp [mul_comm]
+  fin_cases i <;> fin_cases j <;> first | rfl | exact sym _ _ | exact (h rfl).elim
+
 lemma le_iff (hx : Valid X) (hr : Realizes X q) (i j k l : Vertex) :
     le q i j k l = true ↔ ip X i j ≤ ip X k l := by
   have diag (a) : ip X a a = 1 := hx.1 a
@@ -58,8 +68,8 @@ lemma le_iff (hx : Valid X) (hr : Realizes X q) (i j k l : Vertex) :
     · simp [le,diag,(off i j t).le]
   · by_cases t : i = j
     · subst j; simp [le,h,diag,not_le.mpr (off k l h)]
-    have e := hr _ (Rank.edge_ok k l h) _ (Rank.edge_ok i j t)
-    rw [Rank.edge_ip _ k l h,Rank.edge_ip _ i j t] at e
+    have e := hr _ (edge_ok k l h) _ (edge_ok i j t)
+    rw [edge_ip _ k l h,edge_ip _ i j t] at e
     simp [le,h,t,← e]
 
 noncomputable def entry (X : Config) (a : Choice) (i j : Vertex) : ℝ :=
