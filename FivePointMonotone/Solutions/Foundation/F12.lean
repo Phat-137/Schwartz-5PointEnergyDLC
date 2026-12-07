@@ -18,8 +18,9 @@ import Mathlib.Tactic.Ring
 The exported witness `K` of `Tasks/Data/sos_witnesses.json` (26 squares and two vanishing
 `4 × 4` minors, with `ε = 1/256`) is checked by orbit sums: every monomial of degree at most four
 in the ten edge variables is assigned to one of the 29 orbits of `S₅`, and the identity holds as
-soon as the orbit sums agree.  The integer orbit sums are computed by `decide_cbv`; their soundness
-is proved below, and F-11 turns the identity into the sharp bound.
+soon as the orbit sums agree.  The assignment is a table over sorted monomials that also names a
+witness permutation for each entry; the kernel checks the table and the integer orbit sums with
+`decide +kernel`.  Their soundness is proved below, and F-11 turns the identity into the sharp bound.
 -/
 
 namespace FivePointMonotone.Solutions.Foundation
@@ -89,18 +90,9 @@ def f12lhs : F12Poly :=
   (List.range 10).flatMap (fun e => [(16, [e, e, e, e]), (48, [e, e, e]), (68, [e, e]), (72, [e])]) ++
     [(108, [])]
 
-/-! ### Orbit invariant of a monomial under the action of `S₅` on edges -/
+/-! ### Sorted monomials -/
 
 def f12sort (m : List ℕ) : List ℕ := m.insertionSort (· ≤ ·)
-
-def f12deg (s : List ℕ) (v : ℕ) : ℕ := (s.filter fun e => f12eA e == v || f12eB e == v).length
-
-def f12code (m : List ℕ) : List ℕ :=
-  let s := f12sort m
-  s.length :: (f12sort ((List.range 5).map (f12deg s)) ++
-    f12sort (s.eraseDups.map fun e =>
-      s.count e * 100 + min (f12deg s (f12eA e)) (f12deg s (f12eB e)) * 10 +
-        max (f12deg s (f12eA e)) (f12deg s (f12eB e))))
 
 /-! ### The certificate -/
 
@@ -118,38 +110,6 @@ def F12Entry.poly : F12Entry → F12Poly
   | .sc _ V => f12pmul V V
   | .cr _ ent => f12crossPoly (f12coef ent)
   | .mi _ rows cols _ => f12minorPoly rows cols
-/-- Invariant codes of the 29 orbits of monomials of degree at most four. -/
-def f12codes : List (List ℕ) :=
-  [[0, 0, 0, 0, 0, 0],
-   [1, 0, 0, 0, 1, 1, 111],
-   [2, 0, 0, 0, 2, 2, 222],
-   [2, 0, 0, 1, 1, 2, 112, 112],
-   [2, 0, 1, 1, 1, 1, 111, 111],
-   [3, 0, 0, 0, 3, 3, 333],
-   [3, 0, 0, 1, 2, 3, 113, 223],
-   [3, 0, 1, 1, 2, 2, 111, 222],
-   [3, 0, 1, 1, 1, 3, 113, 113, 113],
-   [3, 0, 0, 2, 2, 2, 122, 122, 122],
-   [3, 0, 1, 1, 2, 2, 112, 112, 122],
-   [3, 1, 1, 1, 1, 2, 111, 112, 112],
-   [4, 0, 0, 0, 4, 4, 444],
-   [4, 0, 0, 1, 3, 4, 114, 334],
-   [4, 0, 1, 1, 3, 3, 111, 333],
-   [4, 0, 0, 2, 2, 4, 224, 224],
-   [4, 0, 1, 1, 2, 4, 114, 114, 224],
-   [4, 0, 0, 2, 3, 3, 123, 123, 233],
-   [4, 0, 1, 1, 3, 3, 113, 113, 233],
-   [4, 0, 1, 2, 2, 3, 112, 123, 223],
-   [4, 1, 1, 1, 2, 3, 111, 113, 223],
-   [4, 0, 2, 2, 2, 2, 222, 222],
-   [4, 1, 1, 2, 2, 2, 112, 112, 222],
-   [4, 1, 1, 1, 1, 4, 114, 114, 114, 114],
-   [4, 0, 1, 2, 2, 3, 113, 122, 123, 123],
-   [4, 1, 1, 1, 2, 3, 112, 113, 113, 123],
-   [4, 1, 1, 2, 2, 2, 111, 122, 122, 122],
-   [4, 0, 2, 2, 2, 2, 122, 122, 122, 122],
-   [4, 1, 1, 2, 2, 2, 112, 112, 122, 122]]
-
 /-- One representative monomial for each orbit. -/
 def f12reps : List (List ℕ) :=
   [[],
@@ -236,7 +196,91 @@ def f12cert : List F12Entry :=
    F12Entry.mi (7011241692814334475967837522634657 / 192053054506372189305656532712784 : ℚ) [0, 1, 2, 3] [0, 1, 2, 3] (-1),
    F12Entry.mi (10706496399061108979092048928671387 / 192053054506372189305656532712784 : ℚ) [0, 1, 2, 3] [0, 1, 2, 4] (1)]
 
-def f12orbit (m : List ℕ) : Option ℕ := f12codes.findIdx? (· == f12code m)
+/-- A trie over sorted monomials: each node stores an orbit index and the index in `f12perms`
+of a permutation that moves the monomial onto the representative of that orbit. -/
+inductive F12Trie
+  | leaf
+  | node (k w : ℕ) (kids : List F12Trie)
+
+/-- Look up a sorted monomial; the children of a node are indexed from the previous edge `last`. -/
+def F12Trie.find : F12Trie → ℕ → List ℕ → Option (ℕ × ℕ)
+  | .leaf, _, _ => none
+  | .node k w _, _, [] => some (k, w)
+  | .node _ _ kids, last, a :: s => F12Trie.find (kids.getD (a - last) .leaf) a s
+
+/-- Orbit indices and witnesses for the 1001 sorted monomials of degree at most four. -/
+def f12trie : F12Trie :=
+  .node 0 0 [
+    .node 1 0 [
+      .node 2 0 [.node 5 0 [.node 12 0 [], .node 13 0 [], .node 13 2 [], .node 13 3 [], .node 13 24 [], .node 13 26 [], .node 13 27 [], .node 14 0 [], .node 14 1 [], .node 14 4 []], .node 6 0 [.node 15 0 [], .node 16 0 [], .node 16 1 [], .node 17 0 [], .node 18 0 [], .node 18 1 [], .node 19 0 [], .node 19 1 [], .node 20 0 []], .node 6 2 [.node 15 2 [], .node 16 4 [], .node 18 2 [], .node 17 2 [], .node 18 4 [], .node 19 2 [], .node 20 2 [], .node 19 4 []], .node 6 3 [.node 15 3 [], .node 18 3 [], .node 18 5 [], .node 17 3 [], .node 20 3 [], .node 19 3 [], .node 19 5 []], .node 6 24 [.node 15 24 [], .node 16 24 [], .node 16 25 [], .node 19 24 [], .node 19 25 [], .node 20 24 []], .node 6 26 [.node 15 26 [], .node 16 28 [], .node 19 26 [], .node 20 26 [], .node 19 28 []], .node 6 27 [.node 15 27 [], .node 20 27 [], .node 19 27 [], .node 19 29 []], .node 7 0 [.node 21 0 [], .node 22 0 [], .node 22 2 []], .node 7 1 [.node 21 1 [], .node 22 3 []], .node 7 4 [.node 21 4 []]],
+      .node 3 0 [.node 6 6 [.node 13 6 [], .node 16 6 [], .node 16 7 [], .node 17 6 [], .node 19 6 [], .node 19 7 [], .node 18 6 [], .node 18 7 [], .node 20 6 []], .node 8 0 [.node 16 8 [], .node 23 0 [], .node 24 0 [], .node 24 2 [], .node 25 0 [], .node 24 12 [], .node 25 6 [], .node 25 8 []], .node 8 1 [.node 16 9 [], .node 24 1 [], .node 25 1 [], .node 24 3 [], .node 25 7 [], .node 24 13 [], .node 25 9 []], .node 9 0 [.node 17 48 [], .node 24 24 [], .node 24 25 [], .node 24 30 [], .node 24 31 [], .node 26 0 []], .node 10 0 [.node 19 50 [], .node 25 28 [], .node 27 0 [], .node 28 0 [], .node 28 26 []], .node 10 1 [.node 19 51 [], .node 28 1 [], .node 27 1 [], .node 28 27 []], .node 10 6 [.node 19 60 [], .node 25 42 [], .node 28 36 []], .node 10 7 [.node 19 61 [], .node 28 37 []], .node 11 0 [.node 22 64 []]],
+      .node 3 2 [.node 6 8 [.node 13 8 [], .node 16 10 [], .node 19 8 [], .node 17 8 [], .node 19 10 [], .node 18 8 [], .node 20 8 [], .node 18 10 []], .node 8 4 [.node 16 11 [], .node 25 4 [], .node 24 4 [], .node 24 5 [], .node 25 10 [], .node 25 11 [], .node 24 16 []], .node 10 2 [.node 19 48 [], .node 24 26 [], .node 25 25 [], .node 27 2 [], .node 28 24 [], .node 28 2 []], .node 9 2 [.node 17 50 [], .node 24 28 [], .node 24 32 [], .node 26 2 [], .node 24 34 []], .node 10 4 [.node 19 53 [], .node 28 4 [], .node 28 29 [], .node 27 4 []], .node 10 8 [.node 19 62 [], .node 28 38 [], .node 25 44 []], .node 11 2 [.node 22 61 [], .node 28 40 []], .node 10 10 [.node 19 64 []]],
+      .node 3 3 [.node 6 9 [.node 13 9 [], .node 19 9 [], .node 19 11 [], .node 17 9 [], .node 20 9 [], .node 18 9 [], .node 18 11 []], .node 10 3 [.node 19 49 [], .node 25 24 [], .node 24 27 [], .node 28 25 [], .node 27 3 [], .node 28 3 []], .node 10 5 [.node 19 52 [], .node 24 29 [], .node 28 28 [], .node 28 5 [], .node 27 5 []], .node 9 3 [.node 17 51 [], .node 26 3 [], .node 24 33 [], .node 24 35 []], .node 11 3 [.node 22 60 [], .node 28 39 [], .node 28 41 []], .node 10 9 [.node 19 63 [], .node 25 45 []], .node 10 11 [.node 19 65 []]],
+      .node 3 24 [.node 6 48 [.node 13 48 [], .node 16 48 [], .node 16 49 [], .node 18 48 [], .node 18 49 [], .node 20 48 []], .node 8 24 [.node 16 50 [], .node 23 24 [], .node 24 72 [], .node 25 48 [], .node 25 50 []], .node 8 25 [.node 16 51 [], .node 25 49 [], .node 24 73 [], .node 25 51 []], .node 10 48 [.node 19 84 [], .node 25 102 [], .node 28 78 []], .node 10 49 [.node 19 85 [], .node 28 79 []], .node 11 24 [.node 22 88 []]],
+      .node 3 26 [.node 6 50 [.node 13 50 [], .node 16 52 [], .node 18 50 [], .node 20 50 [], .node 18 52 []], .node 8 28 [.node 16 53 [], .node 25 52 [], .node 25 53 [], .node 24 76 []], .node 10 50 [.node 19 86 [], .node 28 80 [], .node 25 104 []], .node 11 26 [.node 22 85 [], .node 28 82 []], .node 10 52 [.node 19 88 []]],
+      .node 3 27 [.node 6 51 [.node 13 51 [], .node 20 51 [], .node 18 51 [], .node 18 53 []], .node 11 27 [.node 22 84 [], .node 28 81 [], .node 28 83 []], .node 10 51 [.node 19 87 [], .node 25 105 []], .node 10 53 [.node 19 89 []]],
+      .node 4 0 [.node 7 60 [.node 14 60 [], .node 20 90 [], .node 20 92 []], .node 11 90 [.node 20 91 [], .node 26 90 []], .node 11 92 [.node 20 94 []]],
+      .node 4 1 [.node 7 61 [.node 14 61 [], .node 20 93 []], .node 11 93 [.node 20 95 []]],
+      .node 4 4 [.node 7 64 [.node 14 64 []]]],
+    .node 1 6 [
+      .node 2 6 [.node 5 6 [.node 12 6 [], .node 13 12 [], .node 13 13 [], .node 13 30 [], .node 14 6 [], .node 14 7 [], .node 13 36 [], .node 13 37 [], .node 14 18 []], .node 6 12 [.node 15 12 [], .node 16 18 [], .node 18 12 [], .node 19 12 [], .node 20 12 [], .node 17 12 [], .node 18 18 [], .node 19 18 []], .node 6 13 [.node 15 13 [], .node 18 13 [], .node 20 13 [], .node 19 13 [], .node 18 19 [], .node 17 13 [], .node 19 19 []], .node 6 30 [.node 15 30 [], .node 19 30 [], .node 19 31 [], .node 16 30 [], .node 16 31 [], .node 20 30 []], .node 7 6 [.node 21 6 [], .node 22 6 [], .node 19 36 [], .node 20 37 [], .node 22 12 []], .node 7 7 [.node 21 7 [], .node 20 36 [], .node 19 37 [], .node 22 13 []], .node 6 36 [.node 15 36 [], .node 16 42 [], .node 19 42 []], .node 6 37 [.node 15 37 [], .node 19 43 []], .node 7 18 [.node 21 18 []]],
+      .node 3 12 [.node 6 14 [.node 13 14 [], .node 16 20 [], .node 19 14 [], .node 18 14 [], .node 20 14 [], .node 17 14 [], .node 19 20 [], .node 18 20 []], .node 8 18 [.node 16 21 [], .node 25 18 [], .node 25 20 [], .node 25 21 [], .node 24 18 [], .node 24 19 [], .node 24 22 []], .node 10 12 [.node 19 54 [], .node 27 12 [], .node 28 30 [], .node 24 36 [], .node 25 31 [], .node 28 12 []], .node 10 14 [.node 19 56 [], .node 28 32 [], .node 24 38 [], .node 28 14 [], .node 25 34 []], .node 11 12 [.node 22 51 [], .node 26 12 [], .node 28 43 [], .node 28 46 []], .node 9 12 [.node 17 60 [], .node 24 42 [], .node 24 44 []], .node 10 18 [.node 19 67 [], .node 27 18 []], .node 10 20 [.node 19 70 []]],
+      .node 3 13 [.node 6 15 [.node 13 15 [], .node 19 15 [], .node 20 15 [], .node 18 15 [], .node 19 21 [], .node 17 15 [], .node 18 21 []], .node 10 13 [.node 19 55 [], .node 28 31 [], .node 27 13 [], .node 25 30 [], .node 24 37 [], .node 28 13 []], .node 11 13 [.node 22 50 [], .node 28 33 [], .node 28 42 [], .node 26 13 [], .node 28 47 []], .node 10 15 [.node 19 57 [], .node 28 15 [], .node 24 39 [], .node 25 35 []], .node 10 19 [.node 19 66 [], .node 24 43 [], .node 27 19 []], .node 9 13 [.node 17 61 [], .node 24 45 []], .node 10 21 [.node 19 71 []]],
+      .node 3 30 [.node 6 54 [.node 13 54 [], .node 18 54 [], .node 18 55 [], .node 16 54 [], .node 16 55 [], .node 20 54 []], .node 10 54 [.node 19 74 [], .node 25 96 [], .node 24 78 [], .node 25 55 [], .node 28 72 []], .node 10 55 [.node 19 75 [], .node 25 54 [], .node 24 79 [], .node 28 73 []], .node 8 30 [.node 16 60 [], .node 23 30 [], .node 25 60 []], .node 8 31 [.node 16 61 [], .node 25 61 []], .node 11 30 [.node 22 94 []]],
+      .node 4 6 [.node 7 50 [.node 14 50 [], .node 20 76 [], .node 19 80 [], .node 22 74 [], .node 20 82 []], .node 11 76 [.node 20 77 [], .node 28 86 [], .node 28 87 [], .node 26 76 []], .node 10 60 [.node 18 60 [], .node 25 66 [], .node 25 110 []], .node 11 37 [.node 20 61 [], .node 28 93 []], .node 11 82 [.node 20 88 []]],
+      .node 4 7 [.node 7 51 [.node 14 51 [], .node 22 75 [], .node 19 81 [], .node 20 83 []], .node 11 36 [.node 20 60 [], .node 25 67 [], .node 28 92 []], .node 10 61 [.node 18 61 [], .node 25 111 []], .node 11 83 [.node 20 89 []]],
+      .node 3 36 [.node 6 60 [.node 13 60 [], .node 16 66 [], .node 18 66 []], .node 8 42 [.node 16 67 [], .node 24 90 []], .node 10 66 [.node 19 94 []]],
+      .node 3 37 [.node 6 61 [.node 13 61 [], .node 18 67 []], .node 10 67 [.node 19 95 []]],
+      .node 4 18 [.node 7 70 [.node 14 70 []]]],
+    .node 1 8 [
+      .node 2 8 [.node 5 8 [.node 12 8 [], .node 13 16 [], .node 14 8 [], .node 13 32 [], .node 14 10 [], .node 13 38 [], .node 14 20 [], .node 13 40 []], .node 6 16 [.node 15 16 [], .node 20 16 [], .node 18 16 [], .node 19 16 [], .node 18 22 [], .node 19 22 [], .node 17 16 []], .node 7 8 [.node 21 8 [], .node 19 32 [], .node 22 8 [], .node 19 38 [], .node 22 14 [], .node 20 40 []], .node 6 32 [.node 15 32 [], .node 19 34 [], .node 16 32 [], .node 20 32 [], .node 16 34 []], .node 7 10 [.node 21 10 [], .node 20 38 [], .node 22 16 [], .node 19 40 []], .node 6 38 [.node 15 38 [], .node 19 44 [], .node 16 44 []], .node 7 20 [.node 21 20 [], .node 19 46 []], .node 6 40 [.node 15 40 []]],
+      .node 3 16 [.node 6 17 [.node 13 17 [], .node 20 17 [], .node 19 17 [], .node 18 17 [], .node 19 23 [], .node 18 23 [], .node 17 17 []], .node 11 16 [.node 22 48 [], .node 28 34 [], .node 28 35 [], .node 28 44 [], .node 28 45 [], .node 26 16 []], .node 10 16 [.node 19 58 [], .node 27 16 [], .node 25 32 [], .node 28 16 [], .node 24 40 []], .node 10 17 [.node 19 59 [], .node 28 17 [], .node 25 33 [], .node 24 41 []], .node 10 22 [.node 19 68 [], .node 27 22 [], .node 24 46 []], .node 10 23 [.node 19 69 [], .node 24 47 []], .node 9 16 [.node 17 64 []]],
+      .node 4 8 [.node 7 48 [.node 14 48 [], .node 19 72 [], .node 20 73 [], .node 19 78 [], .node 20 79 [], .node 22 72 []], .node 10 56 [.node 18 56 [], .node 25 98 [], .node 24 80 [], .node 28 74 [], .node 25 58 []], .node 11 73 [.node 20 75 [], .node 28 84 [], .node 26 73 [], .node 28 89 []], .node 10 62 [.node 18 62 [], .node 25 108 [], .node 25 68 []], .node 11 79 [.node 20 85 [], .node 28 95 []], .node 11 40 [.node 20 64 []]],
+      .node 3 32 [.node 6 56 [.node 13 56 [], .node 18 58 [], .node 16 56 [], .node 20 56 [], .node 16 58 []], .node 10 58 [.node 19 77 [], .node 25 56 [], .node 28 76 [], .node 24 82 []], .node 8 32 [.node 16 62 [], .node 25 62 [], .node 23 32 []], .node 11 32 [.node 22 91 [], .node 25 64 []], .node 8 34 [.node 16 64 []]],
+      .node 4 10 [.node 7 53 [.node 14 53 [], .node 22 77 [], .node 20 81 [], .node 19 83 []], .node 11 38 [.node 20 62 [], .node 28 90 [], .node 25 70 []], .node 11 81 [.node 20 87 [], .node 25 113 []], .node 10 64 [.node 18 64 []]],
+      .node 3 38 [.node 6 62 [.node 13 62 [], .node 18 68 [], .node 16 68 []], .node 10 68 [.node 19 91 [], .node 24 92 []], .node 8 44 [.node 16 70 []]],
+      .node 4 20 [.node 7 67 [.node 14 67 [], .node 19 93 []], .node 10 70 [.node 18 70 []]],
+      .node 3 40 [.node 6 64 [.node 13 64 []]]],
+    .node 1 9 [
+      .node 2 9 [.node 5 9 [.node 12 9 [], .node 14 9 [], .node 14 11 [], .node 13 33 [], .node 14 21 [], .node 13 39 [], .node 13 41 []], .node 7 9 [.node 21 9 [], .node 22 9 [], .node 19 33 [], .node 22 15 [], .node 19 39 [], .node 20 41 []], .node 7 11 [.node 21 11 [], .node 19 35 [], .node 22 17 [], .node 20 39 [], .node 19 41 []], .node 6 33 [.node 15 33 [], .node 20 33 [], .node 16 33 [], .node 16 35 []], .node 7 21 [.node 21 21 [], .node 19 45 [], .node 19 47 []], .node 6 39 [.node 15 39 [], .node 16 45 []], .node 6 41 [.node 15 41 []]],
+      .node 4 9 [.node 7 49 [.node 14 49 [], .node 20 72 [], .node 19 73 [], .node 20 78 [], .node 19 79 [], .node 22 73 []], .node 11 72 [.node 20 74 [], .node 25 99 [], .node 26 72 [], .node 28 85 [], .node 28 88 []], .node 10 57 [.node 18 57 [], .node 28 75 [], .node 24 81 [], .node 25 59 []], .node 11 78 [.node 20 84 [], .node 25 109 [], .node 28 94 []], .node 10 63 [.node 18 63 [], .node 25 69 []], .node 11 41 [.node 20 65 []]],
+      .node 4 11 [.node 7 52 [.node 14 52 [], .node 19 76 [], .node 20 80 [], .node 22 76 [], .node 19 82 []], .node 10 59 [.node 18 59 [], .node 28 77 [], .node 25 57 [], .node 24 83 []], .node 11 80 [.node 20 86 [], .node 28 91 [], .node 25 112 []], .node 11 39 [.node 20 63 [], .node 25 71 []], .node 10 65 [.node 18 65 []]],
+      .node 3 33 [.node 6 57 [.node 13 57 [], .node 20 57 [], .node 16 57 [], .node 16 59 []], .node 11 33 [.node 22 90 [], .node 25 63 [], .node 25 65 []], .node 8 33 [.node 16 63 [], .node 23 33 []], .node 8 35 [.node 16 65 []]],
+      .node 4 21 [.node 7 66 [.node 14 66 [], .node 19 90 [], .node 19 92 []], .node 10 69 [.node 18 69 [], .node 24 93 []], .node 10 71 [.node 18 71 []]],
+      .node 3 39 [.node 6 63 [.node 13 63 [], .node 16 69 []], .node 8 45 [.node 16 71 []]],
+      .node 3 41 [.node 6 65 [.node 13 65 []]]],
+    .node 1 48 [
+      .node 2 48 [.node 5 48 [.node 12 48 [], .node 13 72 [], .node 13 73 [], .node 13 78 [], .node 13 79 [], .node 14 96 []], .node 6 72 [.node 15 72 [], .node 16 96 [], .node 17 72 [], .node 18 96 [], .node 19 96 []], .node 6 73 [.node 15 73 [], .node 18 97 [], .node 17 73 [], .node 19 97 []], .node 6 78 [.node 15 78 [], .node 16 102 [], .node 19 102 []], .node 6 79 [.node 15 79 [], .node 19 103 []], .node 7 96 [.node 21 96 []]],
+      .node 3 72 [.node 6 74 [.node 13 74 [], .node 16 98 [], .node 17 74 [], .node 19 98 [], .node 18 98 []], .node 8 96 [.node 16 99 [], .node 24 96 [], .node 24 97 [], .node 24 100 []], .node 9 72 [.node 17 84 [], .node 24 102 [], .node 24 104 []], .node 10 96 [.node 19 109 [], .node 27 96 []], .node 10 98 [.node 19 112 []]],
+      .node 3 73 [.node 6 75 [.node 13 75 [], .node 19 99 [], .node 17 75 [], .node 18 99 []], .node 10 97 [.node 19 108 [], .node 24 103 [], .node 27 97 []], .node 9 73 [.node 17 85 [], .node 24 105 []], .node 10 99 [.node 19 113 []]],
+      .node 3 78 [.node 6 84 [.node 13 84 [], .node 16 108 [], .node 18 108 []], .node 8 102 [.node 16 109 [], .node 24 114 []], .node 10 108 [.node 19 118 []]],
+      .node 3 79 [.node 6 85 [.node 13 85 [], .node 18 109 []], .node 10 109 [.node 19 119 []]],
+      .node 4 96 [.node 7 112 [.node 14 112 []]]],
+    .node 1 50 [
+      .node 2 50 [.node 5 50 [.node 12 50 [], .node 13 76 [], .node 13 80 [], .node 14 98 [], .node 13 82 []], .node 6 76 [.node 15 76 [], .node 18 100 [], .node 19 100 [], .node 17 76 []], .node 6 80 [.node 15 80 [], .node 19 104 [], .node 16 104 []], .node 7 98 [.node 21 98 [], .node 19 106 []], .node 6 82 [.node 15 82 []]],
+      .node 3 76 [.node 6 77 [.node 13 77 [], .node 19 101 [], .node 18 101 [], .node 17 77 []], .node 10 100 [.node 19 110 [], .node 27 100 [], .node 24 106 []], .node 10 101 [.node 19 111 [], .node 24 107 []], .node 9 76 [.node 17 88 []]],
+      .node 3 80 [.node 6 86 [.node 13 86 [], .node 18 110 [], .node 16 110 []], .node 10 110 [.node 19 115 [], .node 24 116 []], .node 8 104 [.node 16 112 []]],
+      .node 4 98 [.node 7 109 [.node 14 109 [], .node 19 117 []], .node 10 112 [.node 18 112 []]],
+      .node 3 82 [.node 6 88 [.node 13 88 []]]],
+    .node 1 51 [
+      .node 2 51 [.node 5 51 [.node 12 51 [], .node 14 99 [], .node 13 81 [], .node 13 83 []], .node 7 99 [.node 21 99 [], .node 19 105 [], .node 19 107 []], .node 6 81 [.node 15 81 [], .node 16 105 []], .node 6 83 [.node 15 83 []]],
+      .node 4 99 [.node 7 108 [.node 14 108 [], .node 19 114 [], .node 19 116 []], .node 10 111 [.node 18 111 [], .node 24 117 []], .node 10 113 [.node 18 113 []]],
+      .node 3 81 [.node 6 87 [.node 13 87 [], .node 16 111 []], .node 8 105 [.node 16 113 []]],
+      .node 3 83 [.node 6 89 [.node 13 89 []]]],
+    .node 1 60 [
+      .node 2 60 [.node 5 60 [.node 12 60 [], .node 13 90 [], .node 13 92 []], .node 6 90 [.node 15 90 [], .node 17 90 []], .node 6 92 [.node 15 92 []]],
+      .node 3 90 [.node 6 91 [.node 13 91 [], .node 17 91 []], .node 9 90 [.node 17 94 []]],
+      .node 3 92 [.node 6 94 [.node 13 94 []]]],
+    .node 1 61 [
+      .node 2 61 [.node 5 61 [.node 12 61 [], .node 13 93 []], .node 6 93 [.node 15 93 []]],
+      .node 3 93 [.node 6 95 [.node 13 95 []]]],
+    .node 1 64 [
+      .node 2 64 [.node 5 64 [.node 12 64 []]]]]
+
+def f12orbit (m : List ℕ) : Option ℕ :=
+  match f12trie.find 0 (f12sort m) with
+  | some (k, _) => if k < 29 then some k else none
+  | none => none
 
 def f12sortedFrom : ℕ → ℕ → List (List ℕ)
   | _, 0 => [[]]
@@ -246,11 +290,13 @@ def f12allMonos : List (List ℕ) := (List.range 5).flatMap fun d => f12sortedFr
 
 def f12isPerm (v : List ℕ) : Bool := v.length == 5 && v.all (· < 5) && decide v.Nodup
 
-/-- Every sorted monomial of degree at most four is moved onto its orbit representative. -/
+/-- Every sorted monomial of degree at most four is moved onto its orbit representative by the
+stored witness permutation. -/
 def f12tableOk : Bool :=
   f12perms.all f12isPerm &&
-    f12allMonos.all fun s => match f12orbit s with
-      | some k => f12perms.any fun v => f12sort (s.map (f12eactV v)) == f12reps.getD k []
+    f12allMonos.all fun s => match f12trie.find 0 (f12sort s) with
+      | some (k, w) => decide (k < 29) && decide (w < 120) &&
+          f12sort (s.map (f12eactV (f12perms.getD w []))) == f12reps.getD k []
       | none => false
 
 /-! ### Orbit sums -/
@@ -282,16 +328,12 @@ def f12check : Bool :=
         ((f12accum f12lhs).getD k 0 : ℚ)
 
 set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-set_option cbv.maxSteps 200000000 in
 theorem f12_tableOk : f12tableOk = true := by
-  decide_cbv
+  decide +kernel
 
 set_option maxRecDepth 100000 in
-set_option maxHeartbeats 0 in
-set_option cbv.maxSteps 200000000 in
 theorem f12_checkOk : f12check = true := by
-  decide_cbv
+  decide +kernel
 
 /-! ### Semantics of the computable layer -/
 
@@ -521,7 +563,7 @@ theorem f12_sort_sort (m : List ℕ) : f12sort (f12sort m) = f12sort m :=
   List.Pairwise.insertionSort_eq (List.pairwise_insertionSort _ m)
 
 theorem f12_orbit_sort (m : List ℕ) : f12orbit (f12sort m) = f12orbit m := by
-  unfold f12orbit f12code
+  unfold f12orbit
   rw [f12_sort_sort]
 
 theorem f12_table {s : List ℕ} (hs : s ∈ f12allMonos) {k : ℕ} (hk : f12orbit s = some k) :
@@ -530,9 +572,24 @@ theorem f12_table {s : List ℕ} (hs : s ∈ f12allMonos) {k : ℕ} (hk : f12orb
   unfold f12tableOk at h
   rw [Bool.and_eq_true, List.all_eq_true, List.all_eq_true] at h
   have h2 := h.2 s hs
-  rw [hk] at h2
-  obtain ⟨v, hv, hv2⟩ := List.any_eq_true.1 h2
-  exact ⟨v, hv, h.1 v hv, by simpa using hv2⟩
+  unfold f12orbit at hk
+  rcases hfind : f12trie.find 0 (f12sort s) with _ | ⟨k', w⟩
+  · rw [hfind] at hk
+    exact absurd hk (by simp)
+  rw [hfind] at hk h2
+  dsimp only at hk h2
+  by_cases hk29 : k' < 29
+  · rw [ite_eq_left hk29] at hk
+    cases hk
+    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h2
+    obtain ⟨⟨-, hw⟩, hrep⟩ := h2
+    have hwl : w < f12perms.length := by rw [show f12perms.length = 120 from rfl]; exact hw
+    have hmem : f12perms.getD w [] ∈ f12perms := by
+      rw [List.getD_eq_getElem _ _ hwl]
+      exact List.getElem_mem hwl
+    exact ⟨_, hmem, h.1 _ hmem, hrep⟩
+  · rw [ite_eq_right hk29] at hk
+    exact absurd hk (by simp)
 
 theorem f12_perm_of_vec {v : List ℕ} (hv : f12isPerm v = true) :
     ∃ τ : Equiv.Perm (Fin 5), ∀ e < 10, f12eact τ e = f12eactV v e := by
@@ -598,8 +655,17 @@ theorem f12upd_length : ∀ (l : List ℤ) (k : ℕ) (c : ℤ), (f12upd l k c).l
 
 theorem f12orbit_lt {m : List ℕ} {k : ℕ} (h : f12orbit m = some k) : k < 29 := by
   unfold f12orbit at h
-  obtain ⟨hk, -⟩ := List.findIdx?_eq_some_iff_getElem.1 h
-  simpa [f12codes] using hk
+  rcases hfind : f12trie.find 0 (f12sort m) with _ | ⟨k', w⟩
+  · rw [hfind] at h
+    exact absurd h (by simp)
+  rw [hfind] at h
+  dsimp only at h
+  by_cases hk29 : k' < 29
+  · rw [ite_eq_left hk29] at h
+    cases h
+    exact hk29
+  · rw [ite_eq_right hk29] at h
+    exact absurd h (by simp)
 
 theorem f12vdot_replicate (n : ℕ) (T : ℕ → ℝ) : f12vdot (List.replicate n 0) T = 0 := by
   induction n generalizing T with
