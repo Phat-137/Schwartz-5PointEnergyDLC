@@ -316,7 +316,8 @@ lemma relabel (hm : OutsideMinimum f X) (π : Perm Vertex) : OutsideMinimum f (X
 
 /-- If reversal fixed all ten ranks, it would preserve every inner
 product, including the diagonal. -/
-lemma orientation (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMinimum f X)
+lemma orientation (screen : EqualNeighborScreen) (hf : SeriesData f c) (hp : PositiveAtLeast 7 c)
+    (hm : OutsideMinimum f X)
     (hr : Realizes X q) : ∃ e < 10, q[e]! ≠ (opposite q)[e]! := by
   by_contra! he
   have invariant (e : Fin 10) : edgeInner X (revEdge e) = edgeInner X e := by
@@ -324,7 +325,7 @@ lemma orientation (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : Outside
     exact le_antisymm
       (le_of_not_gt fun h => eq.not_lt ((hr _ e.isLt _ (revEdge e).isLt).mp h))
       (le_of_not_gt fun h => eq.symm.not_lt ((hr _ (revEdge e).isLt _ e.isLt).mp h))
-  have h := g12.trivialGramAutomorphisms f c X Fin.revPerm hf hp hm (by
+  have h := screen.trivialGramAutomorphisms f c X Fin.revPerm hf hp hm (by
     intro i j
     by_cases hij : i = j
     · subst j
@@ -334,7 +335,8 @@ lemma orientation (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : Outside
         ((invariant e).trans (edge_ip X i j hij))))
   exact (by decide : (0 : Vertex).rev ≠ 0) (DFunLike.congr_fun h 0)
 
-lemma filters (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMinimum f X)
+lemma filters (screen : EqualNeighborScreen) (hf : SeriesData f c) (hp : PositiveAtLeast 7 c)
+    (hm : OutsideMinimum f X)
     (hr : Realizes X q) : NoPairs q ∧ Singles q := by
   have hp' : PositiveAtLeast 2 c := by obtain ⟨n,hn,h⟩ := hp; exact ⟨n,by omega,h⟩
   obtain ⟨hs,hb⟩ := Bisect.stationary (Foundation.f2.strictness _ _ hf hp') hm
@@ -342,14 +344,14 @@ lemma filters (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMini
   constructor
   · intro π h₁ h₂
     have ne {i j : Vertex} (h : i ≠ j) := π.injective.ne h
-    exact g12.twoPairs f c X π hf hp hm hs hb
+    exact screen.twoPairs f c X π hf hp hm hs hb
       ((r _ _ _ _ (ne (by decide)) (ne (by decide))).2.mp h₁)
       ((r _ _ _ _ (ne (by decide)) (ne (by decide))).2.mp h₂)
   · intro π h
     have ne {i j : Vertex} (h : i ≠ j) := π.injective.ne h
     have he : ip X (π 0) (π 1) = ip X (π 0) (π 2) :=
       (r _ _ _ _ (ne (by decide)) (ne (by decide))).2.mp h
-    obtain ⟨_,hsign,hi,hj,_⟩ := g12.equalNeighbor f c X (rank q) π hf hp hm hs hb r he
+    obtain ⟨_,hsign,hi,hj,_⟩ := screen.equalNeighbor f c X (rank q) π hf hp hm hs hb r he
     refine ⟨?_,?_,hi,hj⟩
     · rcases mul_neg_iff.mp hsign with ⟨a,b⟩ | ⟨a,b⟩
       · exact Or.inr ⟨(r _ _ _ _ (ne (by decide)) (ne (by decide))).1.mpr (sub_pos.mp a),
@@ -360,39 +362,43 @@ lemma filters (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMini
       have eq : ip X (π 3) (π 0) = ip X (π 4) (π 0) :=
         (r _ _ _ _ (ne (by decide)) (ne (by decide))).2.mp e
       rw [Neighbors.sym X (π 3),Neighbors.sym X (π 4)] at eq
-      exact g12.twoPairs f c X π hf hp hm hs hb he eq
+      exact screen.twoPairs f c X π hf hp hm hs hb he eq
 
 /-- Whichever direction wins the lexicographic comparison, the
 certificate may still request either orientation of the actual points. -/
-theorem both (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMinimum f X)
+theorem both (screen : EqualNeighborScreen) (hf : SeriesData f c) (hp : PositiveAtLeast 7 c)
+    (hm : OutsideMinimum f X)
     (d : OrderedGaleData f X) (h : Consecutive q) (hr : Realizes X q)
     (hl : lexSmaller q (opposite q) = true) :
     eligible q = true ∧ ∀ b : Bool, let Y := orientedConfig X b
       Realizes Y (oriented ⟨q,b⟩) ∧ OutsideMinimum f Y ∧ Nonempty (OrderedGaleData f Y) := by
-  obtain ⟨hn,hs⟩ := filters hf hp hm hr
+  obtain ⟨hn,hs⟩ := filters screen hf hp hm hr
   constructor
   · simp [eligible,h.valid,comparisons (ranks hr) d.edgeOrder,odd hn,possible hs,hl]
   · intro b
     cases b
     · exact ⟨hr,hm,⟨d⟩⟩
-    · exact ⟨(reverse h hr).2,relabel hm Fin.revPerm,g12.reversal _ _ d⟩
+    · exact ⟨(reverse h hr).2,relabel hm Fin.revPerm,screen.reversal _ _ d⟩
 
 end Rank
 
 open Rank in
-theorem b03 : GeometricAdmissibility := by
+theorem b03_conditional (order : GaleOrdering) (screen : EqualNeighborScreen) :
+    GeometricAdmissibility := by
   rintro f X ⟨hx,hn,c,hc,ht,hp⟩
   have hf : SeriesData f c := ⟨ht,hc⟩
   have hm : OutsideMinimum f X := ⟨hx,hn⟩
-  obtain ⟨π,⟨d⟩⟩ := g10 f c X hf hp hm
+  obtain ⟨π,⟨d⟩⟩ := order f c X hf hp hm
   have hy := relabel hm π
   obtain ⟨q,h,hr⟩ := compress (X ∘ π)
-  rcases lex (orientation hf hp hy hr) with hl | hl
-  · exact ⟨π,q,both hf hp hy d h hr hl⟩
+  rcases lex (orientation screen hf hp hy hr) with hl | hl
+  · exact ⟨π,q,both screen hf hp hy d h hr hl⟩
   · obtain ⟨h',hr'⟩ := reverse h hr
-    obtain ⟨d'⟩ := g12.reversal _ _ d
-    refine ⟨Fin.revPerm.trans π,opposite q,both hf hp (relabel hy Fin.revPerm) d' h' hr' ?_⟩
+    obtain ⟨d'⟩ := screen.reversal _ _ d
+    refine ⟨Fin.revPerm.trans π,opposite q,both screen hf hp (relabel hy Fin.revPerm) d' h' hr' ?_⟩
     rwa [twice h]
+
+theorem b03 : GeometricAdmissibility := b03_conditional g10 g12
 
 end
 end FivePointMonotone.Solutions.Orders
