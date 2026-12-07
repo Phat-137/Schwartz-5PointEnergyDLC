@@ -1,3 +1,4 @@
+import FivePointMonotone.Solutions.Foundation.F5
 import FivePointMonotone.Solutions.Orders.B08.Distance
 import FivePointMonotone.Solutions.Orders.B08.Quadratic
 
@@ -100,5 +101,15 @@ theorem b08_from_bounds (h5 : ContactBounds) (h4 : FifthMomentBound) (h13 : Sixt
     ThreeFactorLift :=
   b08_of fun f c X hf hp hm =>
     h5.stronger h4 h13 f c X hf hp hm.1.1 (hm.1.2 tbp Foundation.f1.tbpValid)
+
+/-- The local large-edge theorem supplies the strict contact margin
+directly, without calling any global sharp moment theorem. -/
+theorem b08 : ThreeFactorLift := by
+  apply b08_of
+  intro f c X hf hp hm i j hij
+  obtain ⟨n,hn,hn'⟩ := hp
+  have he := hm.1.2 tbp Foundation.f1.tbpValid
+  exact (Foundation.ContactProof.local_contact hf ⟨n,by omega,hn'⟩ hm.1.1 he i j hij).trans
+    (by norm_num)
 
 end FivePointMonotone.Solutions.Orders
