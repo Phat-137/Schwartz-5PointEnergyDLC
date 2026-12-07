@@ -1,5 +1,6 @@
 import FivePointMonotone.TaskStatements.Lifts
 import FivePointMonotone.Solutions.Geometry.G10
+import FivePointMonotone.Solutions.Orders.Cuts
 import Mathlib.Data.Finset.Sort
 import Mathlib.Data.Fin.Rev
 import Mathlib.Tactic.FinCases
@@ -41,59 +42,6 @@ theorem compress (X : Config) : ∃ q, Consecutive q ∧ Realizes X q := by
   · intro e he k hk
     rw [atq e he,atq k hk]
     exact (r.lt_iff_lt (x := v ⟨e,he⟩) (y := v ⟨k,hk⟩)).symm
-
-def step (q : RankOrder) (n c : ℕ) : ℕ :=
-  (List.range 10).foldl (fun b e => if q[e]! = n then b ||| (1 <<< e) else b) c
-
-def cut (q : RankOrder) : ℕ → Mask
-  | 0 => 0
-  | n+1 => step q n (cut q n)
-
-lemma step_bit (q : RankOrder) (n c i : ℕ) :
-    (step q n c).testBit i = true ↔ c.testBit i = true ∨ i < 10 ∧ q[i]! = n := by
-  suffices aux : ∀ (l : List ℕ) (a : ℕ),
-      (l.foldl (fun b e => if q[e]! = n then b ||| (1 <<< e) else b) a).testBit i = true ↔
-        a.testBit i = true ∨ i ∈ l ∧ q[i]! = n by
-    simpa [step] using aux (List.range 10) c
-  intro l
-  induction l with
-  | nil => simp
-  | cons e l ih =>
-    intro a
-    rw [List.foldl_cons,ih,List.mem_cons]
-    by_cases he : q[e]! = n
-    · simp only [he, ↓reduceIte, Nat.testBit_or, Nat.one_shiftLeft, Nat.testBit_two_pow,
-        Bool.or_eq_true, decide_eq_true_eq]
-      grind
-    · rw [ite_eq_right he]
-      grind
-
-theorem cut_bit (q : RankOrder) (n i : ℕ) :
-    (cut q n).testBit i = true ↔ i < 10 ∧ q[i]! < n := by
-  induction n with
-  | zero => simp [cut]
-  | succ n ih =>
-    rw [cut,step_bit,ih]
-    omega
-
-/-- Both imperative loops compute the list of successive strict sublevel sets.
-This identity does not need a size bound, a rank bound or absence of gaps. -/
-theorem chain_eq (q : RankOrder) :
-    chain q = ((List.range (q.foldl max 0 + 2)).map (cut q)).toArray := by
-  have branch (p : Prop) [Decidable p] (a b : ℕ) :
-      (if p then (pure (ForInStep.yield a) : Id (ForInStep ℕ)) else pure (ForInStep.yield b)) =
-        pure (ForInStep.yield (if p then a else b)) := by split <;> rfl
-  have iter (n : ℕ) :
-      (List.range n).foldl (fun z : Array ℕ × ℕ => fun a =>
-        let c := step q a z.2
-        (z.1.push c,c)) (#[0],0) = (((List.range (n+1)).map (cut q)).toArray,cut q n) := by
-    induction n with
-    | zero => rfl
-    | succ n ih =>
-      rw [List.range_succ,List.foldl_append,ih,List.range_succ (n := n+1)]
-      simp [cut]
-  have h := congrArg Prod.fst (iter (q.foldl max 0 + 1))
-  simpa [chain,branch,← List.range_eq_range',List.idRun_foldlM,step] using h
 
 lemma Consecutive.valid {q : RankOrder} (h : Consecutive q) : validRank q = true := by
   have hq := h.size
@@ -368,7 +316,8 @@ lemma relabel (hm : OutsideMinimum f X) (π : Perm Vertex) : OutsideMinimum f (X
 
 /-- If reversal fixed all ten ranks, it would preserve every inner
 product, including the diagonal. -/
-lemma orientation (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMinimum f X)
+lemma orientation (screen : EqualNeighborScreen) (hf : SeriesData f c) (hp : PositiveAtLeast 7 c)
+    (hm : OutsideMinimum f X)
     (hr : Realizes X q) : ∃ e < 10, q[e]! ≠ (opposite q)[e]! := by
   by_contra! he
   have invariant (e : Fin 10) : edgeInner X (revEdge e) = edgeInner X e := by
@@ -376,7 +325,7 @@ lemma orientation (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : Outside
     exact le_antisymm
       (le_of_not_gt fun h => eq.not_lt ((hr _ e.isLt _ (revEdge e).isLt).mp h))
       (le_of_not_gt fun h => eq.symm.not_lt ((hr _ (revEdge e).isLt _ e.isLt).mp h))
-  have h := g12.trivialGramAutomorphisms f c X Fin.revPerm hf hp hm (by
+  have h := screen.trivialGramAutomorphisms f c X Fin.revPerm hf hp hm (by
     intro i j
     by_cases hij : i = j
     · subst j
@@ -386,7 +335,8 @@ lemma orientation (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : Outside
         ((invariant e).trans (edge_ip X i j hij))))
   exact (by decide : (0 : Vertex).rev ≠ 0) (DFunLike.congr_fun h 0)
 
-lemma filters (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMinimum f X)
+lemma filters (screen : EqualNeighborScreen) (hf : SeriesData f c) (hp : PositiveAtLeast 7 c)
+    (hm : OutsideMinimum f X)
     (hr : Realizes X q) : NoPairs q ∧ Singles q := by
   have hp' : PositiveAtLeast 2 c := by obtain ⟨n,hn,h⟩ := hp; exact ⟨n,by omega,h⟩
   obtain ⟨hs,hb⟩ := Bisect.stationary (Foundation.f2.strictness _ _ hf hp') hm
@@ -394,14 +344,14 @@ lemma filters (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMini
   constructor
   · intro π h₁ h₂
     have ne {i j : Vertex} (h : i ≠ j) := π.injective.ne h
-    exact g12.twoPairs f c X π hf hp hm hs hb
+    exact screen.twoPairs f c X π hf hp hm hs hb
       ((r _ _ _ _ (ne (by decide)) (ne (by decide))).2.mp h₁)
       ((r _ _ _ _ (ne (by decide)) (ne (by decide))).2.mp h₂)
   · intro π h
     have ne {i j : Vertex} (h : i ≠ j) := π.injective.ne h
     have he : ip X (π 0) (π 1) = ip X (π 0) (π 2) :=
       (r _ _ _ _ (ne (by decide)) (ne (by decide))).2.mp h
-    obtain ⟨_,hsign,hi,hj,_⟩ := g12.equalNeighbor f c X (rank q) π hf hp hm hs hb r he
+    obtain ⟨_,hsign,hi,hj,_⟩ := screen.equalNeighbor f c X (rank q) π hf hp hm hs hb r he
     refine ⟨?_,?_,hi,hj⟩
     · rcases mul_neg_iff.mp hsign with ⟨a,b⟩ | ⟨a,b⟩
       · exact Or.inr ⟨(r _ _ _ _ (ne (by decide)) (ne (by decide))).1.mpr (sub_pos.mp a),
@@ -412,39 +362,43 @@ lemma filters (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMini
       have eq : ip X (π 3) (π 0) = ip X (π 4) (π 0) :=
         (r _ _ _ _ (ne (by decide)) (ne (by decide))).2.mp e
       rw [Neighbors.sym X (π 3),Neighbors.sym X (π 4)] at eq
-      exact g12.twoPairs f c X π hf hp hm hs hb he eq
+      exact screen.twoPairs f c X π hf hp hm hs hb he eq
 
 /-- Whichever direction wins the lexicographic comparison, the
 certificate may still request either orientation of the actual points. -/
-theorem both (hf : SeriesData f c) (hp : PositiveAtLeast 7 c) (hm : OutsideMinimum f X)
+theorem both (screen : EqualNeighborScreen) (hf : SeriesData f c) (hp : PositiveAtLeast 7 c)
+    (hm : OutsideMinimum f X)
     (d : OrderedGaleData f X) (h : Consecutive q) (hr : Realizes X q)
     (hl : lexSmaller q (opposite q) = true) :
     eligible q = true ∧ ∀ b : Bool, let Y := orientedConfig X b
       Realizes Y (oriented ⟨q,b⟩) ∧ OutsideMinimum f Y ∧ Nonempty (OrderedGaleData f Y) := by
-  obtain ⟨hn,hs⟩ := filters hf hp hm hr
+  obtain ⟨hn,hs⟩ := filters screen hf hp hm hr
   constructor
   · simp [eligible,h.valid,comparisons (ranks hr) d.edgeOrder,odd hn,possible hs,hl]
   · intro b
     cases b
     · exact ⟨hr,hm,⟨d⟩⟩
-    · exact ⟨(reverse h hr).2,relabel hm Fin.revPerm,g12.reversal _ _ d⟩
+    · exact ⟨(reverse h hr).2,relabel hm Fin.revPerm,screen.reversal _ _ d⟩
 
 end Rank
 
 open Rank in
-theorem b03 : GeometricAdmissibility := by
+theorem b03_conditional (order : GaleOrdering) (screen : EqualNeighborScreen) :
+    GeometricAdmissibility := by
   rintro f X ⟨hx,hn,c,hc,ht,hp⟩
   have hf : SeriesData f c := ⟨ht,hc⟩
   have hm : OutsideMinimum f X := ⟨hx,hn⟩
-  obtain ⟨π,⟨d⟩⟩ := g10 f c X hf hp hm
+  obtain ⟨π,⟨d⟩⟩ := order f c X hf hp hm
   have hy := relabel hm π
   obtain ⟨q,h,hr⟩ := compress (X ∘ π)
-  rcases lex (orientation hf hp hy hr) with hl | hl
-  · exact ⟨π,q,both hf hp hy d h hr hl⟩
+  rcases lex (orientation screen hf hp hy hr) with hl | hl
+  · exact ⟨π,q,both screen hf hp hy d h hr hl⟩
   · obtain ⟨h',hr'⟩ := reverse h hr
-    obtain ⟨d'⟩ := g12.reversal _ _ d
-    refine ⟨Fin.revPerm.trans π,opposite q,both hf hp (relabel hy Fin.revPerm) d' h' hr' ?_⟩
+    obtain ⟨d'⟩ := screen.reversal _ _ d
+    refine ⟨Fin.revPerm.trans π,opposite q,both screen hf hp (relabel hy Fin.revPerm) d' h' hr' ?_⟩
     rwa [twice h]
+
+theorem b03 : GeometricAdmissibility := b03_conditional g10 g12
 
 end
 end FivePointMonotone.Solutions.Orders
