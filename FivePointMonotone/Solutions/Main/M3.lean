@@ -1,3 +1,4 @@
+import FivePointMonotone.Solutions.Main.M3.Balance
 import FivePointMonotone.TaskStatements.Main
 import FivePointMonotone.Solutions.Orders.B03
 import FivePointMonotone.Solutions.Orders.B05
@@ -55,6 +56,12 @@ def Covered : Prop :=
   ∀ q, eligible q = true → ∃ w : Witness, approvedModel w.model = true ∧
     checkWitness w = true ∧ ∃ a ∈ w.claims.toList, a.ranks = q
 
+/-- One needs witnesses only for orders that survive the Gram comparison. -/
+def Remaining : Prop :=
+  ∀ q, eligible q = true → Balance.ruledOut q = false →
+    ∃ w : Witness, approvedModel w.model = true ∧
+      checkWitness w = true ∧ ∃ a ∈ w.claims.toList, a.ranks = q
+
 theorem covered {payloads : List String} (hc : CoverageBy payloads) : Covered := by
   obtain ⟨_,_,h⟩ := hc
   intro q hq
@@ -71,12 +78,14 @@ lemma increments (expand : PrefixExpansion) {f : ℝ → ℝ} {X : Config} {q : 
     Bisect.interior hd hm (fun eq => off ⟨e,he⟩ (congrArg Fin.val eq))
   exact ⟨ht,(hd.2.2.2.2 _ ht).1⟩
 
-/-- Integer soundness is applied to the claim *before* taking a
-geometric realization, so all data use exactly the witness's orientation. -/
-theorem exclude (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
-    (cov : Covered) (f : ℝ → ℝ) (X : Config) (hx : Outsider f X) : False := by
+/-- Use the original orientation for the Gram test and the exact orientation
+selected by the witness when applying integer soundness. -/
+theorem exclude_remaining (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
+    (cov : Remaining) (f : ℝ → ℝ) (X : Config) (hx : Outsider f X) : False := by
   obtain ⟨π,q,hq,realize⟩ := Orders.b03 f X hx
-  obtain ⟨w,hw,hcheck,a,ha,rfl⟩ := cov q hq
+  obtain ⟨hr₀,hm₀,⟨d₀⟩⟩ := realize false
+  have keep : Balance.ruledOut q = false := Balance.survives hm₀.1.1 hr₀ d₀
+  obtain ⟨w,hw,hcheck,a,ha,rfl⟩ := cov q hq keep
   obtain ⟨hs,impossible⟩ := Orders.b05 w hw hcheck a ha
   obtain ⟨hr,hm,⟨d⟩⟩ := realize a.reversed
   obtain ⟨c,hn,ht,hp⟩ := hx.2.2
@@ -94,6 +103,10 @@ theorem exclude (two : TwoFactorLift) (three : ThreeFactorLift) (expand : Prefix
     obtain ⟨y,hy⟩ := three _ _ _ _ hf hp hm d hr p _ hw hs h
     exact impossible y (by simpa [buildSystem,h] using hy)
 
+theorem exclude (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixExpansion)
+    (cov : Covered) (f : ℝ → ℝ) (X : Config) (hx : Outsider f X) : False :=
+  exclude_remaining two three expand (fun q hq _ => cov q hq) f X hx
+
 /-- Both cutoffs used in the two-factor program follow from the same
 strict 3/16 bound. Use only the contact entry point of the two-factor proof. -/
 theorem two : TwoFactorLift := by
@@ -104,15 +117,19 @@ theorem two : TwoFactorLift := by
       (by norm_num)
 
 /-- At the mathematical interface one needs only one verified claim
-per eligible order. No hypothesis on the file format occurs here. -/
-theorem fromClaims (two : TwoFactorLift) (three : ThreeFactorLift)
-    (expand : PrefixExpansion) (cov : Covered) : HighMinimumReduction := by
+per surviving order. No hypothesis on the file format occurs here. -/
+theorem fromRemaining (two : TwoFactorLift) (three : ThreeFactorLift)
+    (expand : PrefixExpansion) (cov : Remaining) : HighMinimumReduction := by
   intro f c hf hp
   have hp' : PositiveAtLeast 2 c := by obtain ⟨n,hle,h⟩ := hp; exact ⟨n,by omega,h⟩
   apply (classification_iff hf hp').mpr
   intro X hx
   by_contra h
-  exact exclude two three expand cov f X ⟨hx,h,c,hf.2,hf.1,hp⟩
+  exact exclude_remaining two three expand cov f X ⟨hx,h,c,hf.2,hf.1,hp⟩
+
+theorem fromClaims (two : TwoFactorLift) (three : ThreeFactorLift)
+    (expand : PrefixExpansion) (cov : Covered) : HighMinimumReduction :=
+  fromRemaining two three expand fun q hq _ => cov q hq
 
 end Reduction
 
@@ -124,6 +141,10 @@ theorem m3_of (two : TwoFactorLift) (three : ThreeFactorLift) (expand : PrefixEx
 theorem m3_of_claims (expand : PrefixExpansion) (cov : Reduction.Covered) :
     HighMinimumReduction :=
   Reduction.fromClaims Reduction.two Orders.b08 expand cov
+
+theorem m3_remaining (expand : PrefixExpansion) (cov : Reduction.Remaining) :
+    HighMinimumReduction :=
+  Reduction.fromRemaining Reduction.two Orders.b08 expand cov
 
 theorem m3_from_coverage (expand : PrefixExpansion) {payloads : List String}
     (cov : CoverageBy payloads) : HighMinimumReduction :=
