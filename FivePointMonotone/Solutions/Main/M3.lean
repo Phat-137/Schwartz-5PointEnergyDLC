@@ -3,6 +3,7 @@ import FivePointMonotone.TaskStatements.Main
 import FivePointMonotone.Solutions.Orders.B03
 import FivePointMonotone.Solutions.Orders.B05
 import FivePointMonotone.Solutions.Orders.B04
+import FivePointMonotone.Solutions.Orders.B07
 import FivePointMonotone.Solutions.Orders.B08
 
 namespace FivePointMonotone.Solutions.Main
@@ -149,6 +150,16 @@ theorem m3_remaining (expand : PrefixExpansion) (cov : Reduction.Remaining) :
 theorem m3_from_coverage (expand : PrefixExpansion) {payloads : List String}
     (cov : CoverageBy payloads) : HighMinimumReduction :=
   m3_of_claims expand (Reduction.covered cov)
+
+/-- Once the Gram comparison is made, only the surviving representatives
+need certificates. B07 supplies the expansion for either orientation. -/
+theorem m3_of_remaining (cov : Reduction.Remaining) : HighMinimumReduction :=
+  m3_remaining Orders.b07 cov
+
+/-- A complete set of accepted witnesses also suffices, without reference
+to the serialization or the partition of the input into batches. -/
+theorem m3_of_checked (cov : Reduction.Covered) : HighMinimumReduction :=
+  m3_of_claims Orders.b07 cov
 
 end
 end FivePointMonotone.Solutions.Main
