@@ -1,0 +1,92 @@
+name: DLC B02 packet 09 same-runner comparison
+
+on:
+  push:
+    branches: [verify/dlc-b02-matched-p09]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dlc-matched-p09-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare changed P09 modules and audit the selected proofs
+    runs-on: ubuntu-latest
+    env:
+      LEAN_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+      - name: Check fixed inputs and archived dependencies
+        run: |
+          python3 scripts/verify_task.py --input-integrity
+          git diff --exit-code 714eae251a0c8c0ec3b5c3f2e353ca1c483630ec -- \
+            lean-toolchain lake-manifest.json lakefile.toml Bench FivePointMonotone Tasks
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-b06
+          github-token: ${{ github.token }}
+          run-id: 47847637613
+          path: ${{ runner.temp }}/base
+      - uses: actions/download-artifact@v4
+        with:
+          name: conditional-orders
+          github-token: ${{ github.token }}
+          run-id: 48086774711
+          path: ${{ runner.temp }}/coverage/orders
+      - uses: actions/download-artifact@v4
+        with:
+          name: conditional-index
+          github-token: ${{ github.token }}
+          run-id: 48086774711
+          path: ${{ runner.temp }}/coverage/index
+      - name: Alternate original and candidate parameters on the same Runner
+        shell: bash
+        run: |
+          set -o pipefail
+          nproc
+          lscpu | sed -n '/Model name:/p'
+          mkdir -p .lake/build/lib
+          tar -xzf "$RUNNER_TEMP/base/verified-b06.tgz" -C .lake/build/lib \
+            --exclude='lean/FivePointMonotone/Solutions/Orders/B06.*'
+          for group in orders index; do
+            tar -xzf "$RUNNER_TEMP/coverage/$group/conditional.tgz" -C .lake/build/lib
+          done
+          python3 -B -u scripts/benchmark_b02_matched_p09.py --patch "$RUNNER_TEMP/selected-p09.patch" \
+            | tee "$RUNNER_TEMP/timings-p09.jsonl"
+      - name: Audit selected packet and full B02 and B06 statements
+        run: |
+          python3 scripts/verify_task.py --input-integrity
+          for module in B02/Complete/P09 B02/Complete/All B02 B06; do
+            path="FivePointMonotone/Solutions/Orders/$module"
+            lake env lean -o ".lake/build/lib/lean/$path.olean" "$path.lean"
+          done
+          cat > "$RUNNER_TEMP/SelectedAudit.lean" <<'LEAN'
+          import FivePointMonotone.Solutions.Orders.B06
+          import FivePointMonotone.Verification.TaskAudit
+          open FivePointMonotone.OrderCertificate
+          def ExpectedPacket : Prop := ThreeFactorPacket batch09Witnesses
+          #audit_task FivePointMonotone.Solutions.Orders.B02.Complete.packet09 : ExpectedPacket
+          #audit_task FivePointMonotone.Solutions.Orders.b02 : FivePointMonotone.OrderCertificate.AllBatchesAccepted
+          #audit_task FivePointMonotone.Solutions.Orders.b06 : FivePointMonotone.OrderCertificate.CoverageComplete
+          #print axioms FivePointMonotone.Solutions.Orders.B02.Complete.packet09
+          #print axioms FivePointMonotone.Solutions.Orders.b02
+          #print axioms FivePointMonotone.Solutions.Orders.b06
+          LEAN
+          lake env lean "$RUNNER_TEMP/SelectedAudit.lean"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audited-p09-selection
+          path: |
+            ${{ runner.temp }}/timings-p09.jsonl
+            ${{ runner.temp }}/selected-p09.patch
