@@ -1,4 +1,4 @@
-import FivePointMonotone.Solutions.Orders.B02.Domain
+import FivePointMonotone.Solutions.Orders.B02.Domain.Check
 
 namespace FivePointMonotone.Solutions.Orders
 

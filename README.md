@@ -15,6 +15,7 @@
 - [本地进度页](site/index.html)
 - [公开进度页](https://phat-137.github.io/Schwartz-5PointEnergyDLC/)
 - [数值实现与复核](reference/numerics/README.md)
+- [弦序证书的数学准备、搜索与 Lean 验收](docs/弦序数值证书实现与优化.md)
 - [F-1 本地认领验收](F-1本地认领验收.md)
 - [弦序基准与分包依据](本地弦序重放与分包.md)
 

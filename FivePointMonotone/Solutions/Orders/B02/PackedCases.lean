@@ -80,22 +80,22 @@ lemma done {bits : ℕ} {w : Witness} {n : ℕ} {t : Total} (sz : w.multipliers.
     List.take_of_length_le (by simp)
   simpa [segment,directoryRows,visit,afterRows,eq] using h
 
-/- The interpreter is eager. Build its hash table once, even when many
-terms use the same pair. The kernel independently checks each segment
-using the reducible directory above. -/
-private def checkpoint (b : ℕ) (m : Model) (weights : Array Entry) (k : ℕ) : Option Total :=
+/- Advance one cursor through the sorted rows while proposing all checkpoint
+values. The kernel independently checks each segment using the directory above. -/
+private def checkpoints (bits : ℕ) (m : Model) (weights : Array Entry)
+    (endsAt : Array ℕ) : Option (Array Total) :=
   let idx := table (nested m.allowed)
   let a := Planes.eqs m idx.get?
   let c := Planes.ineqs m idx.get?
-  walk b (Planes.width m) a.size (weights.toList.take k) 0
-    (a.toList ++ c.toList) start
+  Hints.checkpoints weights endsAt (a.toList ++ c.toList) start
+    (walk bits (Planes.width m) a.size)
 
 open Lean in
-elab "packedTotal% " src:ident j:num width:num k:num : term => do
-  let (m,weights) ← Hints.input src j.getNat
-  let some t := checkpoint width.getNat m weights k.getNat
-    | throwErrorAt k "replay prefix failed"
-  return toExpr t
+elab "packedTotals% " src:ident j:num bits:num "[" endsAt:num,* "]" : term => do
+  let (m, weights) ← Hints.input src j.getNat
+  let some values := checkpoints bits.getNat m weights (endsAt.getElems.map (·.getNat))
+    | throwErrorAt j "invalid checkpoint range or multiplier"
+  return toExpr values
 
 open Lean Elab Command in
 elab "geometric_case " out:ident " from " ws:ident j:num " bits " width:num
@@ -106,11 +106,18 @@ elab "geometric_case " out:ident " from " ws:ident j:num " bits " width:num
   let mut prev := Lean.Syntax.mkNumLit "0"
   let mut total ← `(Packed.start)
   let mut last : Option (TSyntax `term) := none
-  for b in endsAt.getElems do
+  let bounds := endsAt.getElems
+  let values := name "_totals"
+  unless bounds.isEmpty do
+    elabCommand (← `(private noncomputable def $values : Array Packed.Total :=
+      packedTotals% $ws $j $width [$endsAt,*]))
+  for i in [:bounds.size] do
+    let b := bounds[i]!
+    let index := Syntax.mkNumLit (toString i)
     let next := name s!"_total_{b.getNat}"
     let step := name s!"_step_{b.getNat}"
     let full := name s!"_full_{b.getNat}"
-    elabCommand (← `(private noncomputable def $next : Packed.Total := packedTotal% $ws $j $width $b))
+    elabCommand (← `(private noncomputable def $next : Packed.Total := $values[$index]!))
     elabCommand (← `(private theorem $step : Packed.segment $width $wit $prev $b $total = some $next := by
       decide +kernel))
     match last with

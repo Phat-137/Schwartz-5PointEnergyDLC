@@ -728,18 +728,29 @@ deriving instance Lean.ToExpr for Batches.Sparse.Tree
 
 /- Quote only a proposed intermediate vector. Each equality to the
 previous vector is subsequently rechecked in the kernel. -/
-private def hint (m : Model) (weights : Array Entry) (k : ℕ) :=
+private def hintRows (m : Model) : List Row :=
   let ms := m.allowed
-  let ps := nested ms
-  let idx := table ps
-  let rs := raw ms (insert idx.get?)
-  Sorted.walk 12 (10 * ps.size) rs.length (weights.toList.take k) 0 rs .nil
+  let idx := table (nested ms)
+  raw ms (insert idx.get?)
+
+private def hint (m : Model) (weights : Array Entry) (k : ℕ) :=
+  let rs := hintRows m
+  Sorted.walk 12 (10 * (nested m.allowed).size) rs.length (weights.toList.take k) 0 rs .nil
 
 open Lean in
 elab "prefixTree% " src:ident j:num k:num : term => do
   let (m,weights) ← Hints.input src j.getNat
   let some t := hint m weights k.getNat | throwErrorAt k "replay prefix failed"
   return toExpr t
+
+open Lean in
+elab "prefixTrees% " src:ident j:num "[" cuts:num,* "]" : term => do
+  let (m, weights) ← Hints.input src j.getNat
+  let rs := hintRows m
+  let replay := Sorted.walk 12 (10 * (nested m.allowed).size) rs.length
+  let some trees := Hints.checkpoints weights (cuts.getElems.map (·.getNat)) rs .nil replay
+    | throwErrorAt j "invalid checkpoint range or multiplier"
+  return toExpr trees
 
 deriving instance DecidableEq for Batches.Sparse.Tree
 
@@ -764,11 +775,19 @@ elab "plain_case " out:ident " from " ws:ident j:num " axes " js:term:max
   let mut prev := Lean.Syntax.mkNumLit "0"
   let mut tree ← `(Batches.Sparse.Tree.nil)
   let mut last : Option (TSyntax `term) := none
-  for b in cuts.getElems do
+  let bounds := cuts.getElems
+  let values := name "_trees"
+  unless bounds.isEmpty do
+    elabCommand (← `(private noncomputable def $values : Array Batches.Sparse.Tree :=
+      prefixTrees% $ws $j [$cuts,*]))
+  for i in [:bounds.size] do
+    let b := bounds[i]!
+    let index := Syntax.mkNumLit (toString i)
     let next := name s!"_tree_{b.getNat}"
     let step := name s!"_step_{b.getNat}"
     let full := name s!"_full_{b.getNat}"
-    elabCommand (← `(private noncomputable def $next : Batches.Sparse.Tree := prefixTree% $ws $j $b))
+    elabCommand (← `(private noncomputable def $next : Batches.Sparse.Tree :=
+      ($values[$index]?).getD .nil))
     elabCommand (← `(private theorem $step : Chunks.segment $wit $prev $b $tree = some $next := by
       decide +kernel))
     match last with

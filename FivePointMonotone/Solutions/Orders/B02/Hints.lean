@@ -46,4 +46,35 @@ def input (src : Ident) (j : Nat) : Elab.Term.TermElabM (Model × Array Entry) :
     ← opt rank fixed, ← opt nat strong⟩
   return (model, ← (← entries ws).mapM fun w => weight w)
 
+def claimCounts (src : Ident) : Elab.Term.TermElabM (Array Nat) := do
+  let n ← Elab.realizeGlobalConstNoOverloadWithInfo src
+  let some a := (← getConstInfo n).value? | throwErrorAt src "expected a batch declaration"
+  (← entries a).mapM fun e => do
+    let_expr Witness.mk _ _ _ cs := e | throwError "expected a witness"
+    return (← entries cs).size
+
+/-- The interpreter advances through the sorted multipliers and the matching
+row suffix once. Callers check each proposed state against the input in Lean. -/
+def checkpoints {α : Type} (weights : Array Entry) (endsAt : Array Nat)
+    (rows : List Row) (start : α)
+    (walk : List Entry → Nat → List Row → α → Option α) : Option (Array α) := do
+  let mut rows := rows
+  let mut remaining := weights.toList
+  let mut offset := 0
+  let mut rowOffset := 0
+  let mut state := start
+  let mut states := #[]
+  for stop in endsAt do
+    if stop ≤ offset || weights.size < stop then return ← none
+    let count := stop - offset
+    let segment := remaining.take count
+    state ← walk segment rowOffset rows state
+    let nextRow := segment.foldl (fun _ e => e.1 + 1) rowOffset
+    rows := rows.drop (nextRow - rowOffset)
+    remaining := remaining.drop count
+    offset := stop
+    rowOffset := nextRow
+    states := states.push state
+  return states
+
 end FivePointMonotone.Solutions.Orders.Batches.Hints

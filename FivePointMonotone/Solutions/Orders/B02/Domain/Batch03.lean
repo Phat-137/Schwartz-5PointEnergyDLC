@@ -1,0 +1,7 @@
+import FivePointMonotone.Solutions.Orders.B02.Domain.Check
+
+namespace FivePointMonotone.Solutions.Orders.Batches
+
+certify_scope scope03 from OrderCertificate.batch03Witnesses using inventory03
+
+end FivePointMonotone.Solutions.Orders.Batches

@@ -1,9 +1,12 @@
-"""Enumerate N02–N03 from the new plan and pilot the N05/N08 relaxation."""
+"""Enumerate the weak orders and search the two-factor relaxation."""
 
+import argparse
 from collections import Counter, defaultdict
 from fractions import Fraction
 from itertools import combinations, product
 from math import gcd, lcm
+import json
+from pathlib import Path
 from time import perf_counter
 
 import numpy as np
@@ -159,12 +162,15 @@ def matrix(rows, width):
     return coo_matrix((data, (i,j)), shape=(len(rows),width)).tocsr()
 
 
+def two_factor_axes(allowed):
+    return [(kind, c, e) for kind in ("x", "z") for c in allowed
+            if kind == "x" or c != FULL for e in range(10)]
+
+
 def two_factor_rows(allowed, required):
     v_prefixes = [c for c in allowed if c != FULL]
-    axes = {key: i for i,key in enumerate(
-        [(kind,c,e) for kind,allowed_set in (("x",allowed),("z",v_prefixes))
-         for c in allowed_set for e in range(10)]
-    )}
+    allowed_axes = two_factor_axes(allowed)
+    axes = {key: i for i, key in enumerate(allowed_axes)}
 
     def x(c,a,b):
         return axes["x",c,edge(a,b)]
@@ -222,14 +228,27 @@ def two_factor_rows(allowed, required):
     return equations, inequalities, positive, len(axes)
 
 
-def certify(equations, inequalities, positive, width, time_limit=2.0, witness=None):
+def certify_on_supports(equations, inequalities, positive_sets, width, *,
+                        time_limit=2.0, row_cost=False, witness=None):
+    """Find one exact integer separation for all supplied, proven positive sets."""
+    supports = tuple(dict.fromkeys(tuple(sorted(set(s))) for s in positive_sets))
+    if not supports or any(not s or s[0] < 0 or s[-1] >= width for s in supports):
+        raise ValueError("expected nonempty sets of valid positive coordinates")
     a = matrix(equations, width)
     c = matrix(inequalities, width)
     dual = hstack([a.T, -a.T, -c.T], format="csr")
-    positive_row = coo_matrix(dual[positive].sum(axis=0)).tocsr()
-    result = linprog(np.ones(dual.shape[1]),
-                     A_ub=vstack([-dual,-positive_row], format="csr"),
-                     b_ub=np.array([0]*width+[-1]), bounds=(0,None),
+    indices = [(i, j) for i, support in enumerate(supports) for j in support]
+    rows, cols = zip(*indices)
+    support_matrix = coo_matrix((np.ones(len(indices)), (rows, cols)),
+                                shape=(len(supports), width)).tocsr()
+    costs = np.ones(dual.shape[1])
+    if row_cost:
+        equation_cost = [max(1, len(row)) for row in equations]
+        costs = np.array(equation_cost + equation_cost +
+                         [max(1, len(row)) for row in inequalities])
+    result = linprog(costs,
+                     A_ub=vstack([-dual, -(support_matrix @ dual)], format="csr"),
+                     b_ub=np.array([0]*width+[-1]*len(supports)), bounds=(0,None),
                      options={"time_limit": time_limit}, method="highs")
     if not result.success:
         return ("open", result.status)
@@ -249,11 +268,56 @@ def certify(equations, inequalities, positive, width, time_limit=2.0, witness=No
         for row, weight in zip(equations+inequalities,weights[:n]+[-v for v in weights[n:]]):
             for index, coefficient in row.items():
                 residual[index] += coefficient*weight
-        if min(residual)>=0 and any(residual[i]>0 for i in positive):
+        if min(residual)>=0 and all(any(residual[i]>0 for i in s) for s in supports):
             if witness is not None:
                 witness.extend((i,w) for i,w in enumerate(weights) if w)
             return ("exact", sum(bool(w) for w in weights), max(abs(w).bit_length() for w in weights))
     return ("reconstruction-open",)
+
+
+def certify(equations, inequalities, positive, width, time_limit=2.0, witness=None):
+    return certify_on_supports(equations, inequalities, [positive], width,
+                               time_limit=time_limit, witness=witness)
+
+
+def search_two_factor_group(orders, row_cost, time_limit, output):
+    """Pilot a shared model on explicitly listed, already eligible rank orders."""
+    prefix_sets = []
+    for order in orders:
+        if len(order) != 10 or any(rank not in "0123456789" for rank in order):
+            raise ValueError(f"expected ten rank digits: {order}")
+        rank_order = tuple(map(int, order))
+        if sorted(set(rank_order)) != list(range(max(rank_order) + 1)):
+            raise ValueError(f"expected consecutive ranks starting at zero: {order}")
+        layers = tuple(sum(1 << e for e, rank in enumerate(rank_order) if rank == level)
+                       for level in range(max(rank_order) + 1))
+        if (any(rank_order[i] >= rank_order[j] for i, j in RELATIONS)
+                or screen(layers) or layers == reverse_layers(layers)):
+            raise ValueError(f"not a retained weak order (in either orientation): {order}")
+        prefix_sets.append(prefixes(layers)[1])
+    allowed = sorted(set.union(*prefix_sets))
+    axes = two_factor_axes(allowed)
+    supports = [[i for i, (_, c, _) in enumerate(axes) if c in ps] for ps in prefix_sets]
+    equations, inequalities, _, width = two_factor_rows(allowed, set())
+    for name, eq, ineq in (("gram", equations[:25], []),
+                           ("two", equations, []),
+                           ("two+geometry", equations, inequalities)):
+        multipliers = []
+        result = certify_on_supports(eq, ineq, supports, width, row_cost=row_cost,
+                                     time_limit=time_limit, witness=multipliers)
+        if result[0] == "exact":
+            rows = eq + ineq
+            products = sum(len(rows[i]) for i, _ in multipliers)
+            print(f"{name}: {len(orders)} orders, {width} coordinates, "
+                  f"{result}, {products} row contributions")
+            if output is not None:
+                with output.open("x", encoding="utf-8") as stream:
+                    json.dump({"system": name, "allowed": allowed, "orders": orders,
+                               "multipliers": multipliers}, stream, indent=2)
+                    stream.write("\n")
+            return 0
+        print(f"{name}: {len(orders)} orders, {width} coordinates, {result}")
+    return 1
 
 
 def main():
@@ -309,6 +373,21 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--orders", nargs="+", metavar="RANKS",
+                        help="search only a shared two-factor model for these oriented orders")
+    parser.add_argument("--row-cost", action="store_true",
+                        help="weight the objective by each row's nonzero count")
+    parser.add_argument("--time-limit", type=float, default=2.0, help="seconds per model")
+    parser.add_argument("--output", type=Path,
+                        help="write the exact search result to a new file when using --orders")
+    args = parser.parse_args()
+    if args.orders:
+        try:
+            raise SystemExit(search_two_factor_group(args.orders, args.row_cost, args.time_limit,
+                                                   args.output))
+        except (ValueError, FileExistsError) as e:
+            parser.error(str(e))
     main()
 
 

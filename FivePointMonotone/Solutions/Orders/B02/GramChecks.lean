@@ -1,4 +1,5 @@
 import FivePointMonotone.Solutions.Orders.B02.Gram
+import FivePointMonotone.Solutions.Orders.B02.Domain
 
 namespace FivePointMonotone.Solutions.Orders.Batches.Gram
 
