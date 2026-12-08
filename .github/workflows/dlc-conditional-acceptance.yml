@@ -2,7 +2,7 @@ name: Audit independent DLC conditional proofs
 
 on:
   push:
-    branches: [verify/dlc-conditional-modules]
+    branches: [verify/dlc-conditional-modules, verify/dlc-coverage-index]
 
 permissions:
   contents: read
@@ -22,6 +22,8 @@ jobs:
         include:
           - group: orders
             tasks: B06 M-3
+          - group: index
+            tasks: ''
           - group: riesz
             tasks: RZ-8
     steps:
@@ -34,6 +36,7 @@ jobs:
           use-mathlib-cache: true
       - name: Check transitive project imports
         env:
+          GROUP: ${{ matrix.group }}
           TASKS: ${{ matrix.tasks }}
         run: |
           python3 - <<'PY'
@@ -46,6 +49,8 @@ jobs:
           tasks = {row["id"]: row for row in rows}
           pending = [tasks[task]["conditional"]["solutionModule"]
                      for task in os.environ["TASKS"].split()]
+          if os.environ["GROUP"] == "index":
+              pending.append("FivePointMonotone.Solutions.Orders.B06.Index")
           visited = set()
           banned = (
               "FivePointMonotone.Solutions.Orders.B01",
@@ -58,7 +63,10 @@ jobs:
               if module in visited:
                   continue
               visited.add(module)
-              if module in banned or module.startswith(banned[0] + ".") or module.startswith(banned[1] + "."):
+              blocked_index = (module == "FivePointMonotone.Solutions.Orders.B06.Index"
+                               and os.environ["GROUP"] != "index")
+              if blocked_index or any(module == name or (
+                  name in banned[:2] and module.startswith(name + ".")) for name in banned):
                   raise SystemExit(f"Unexpected certificate dependency: {module}")
               path = Path(module.replace(".", "/") + ".lean")
               pending.extend(re.findall(r"^\s*(?:(?:public|meta|all)\s+)*import\s+(?:all\s+)?(FivePointMonotone[\w.]*)",
@@ -67,12 +75,24 @@ jobs:
           PY
       - name: Audit conditional types and transitive axioms
         env:
+          GROUP: ${{ matrix.group }}
           TASKS: ${{ matrix.tasks }}
         run: |
           test ! -d .lake/build/lib/lean/FivePointMonotone
           for task in $TASKS; do
             python3 scripts/verify_task.py "$task" --conditional
           done
+          if [[ "$GROUP" == index ]]; then
+            lake build +FivePointMonotone.Solutions.Orders.B06.Index +FivePointMonotone.Verification.TaskAudit
+            cat > "$RUNNER_TEMP/IndexAudit.lean" <<'LEAN'
+          import FivePointMonotone.Solutions.Orders.B06.Index
+          import FivePointMonotone.Verification.TaskAudit
+          #audit_task FivePointMonotone.Solutions.Orders.every_candidate_claimed : FivePointMonotone.OrderCertificate.CandidateClaimsComplete
+          LEAN
+            lake env lean "$RUNNER_TEMP/IndexAudit.lean"
+          else
+            test ! -e .lake/build/lib/lean/FivePointMonotone/Solutions/Orders/B06/Index.olean
+          fi
           test -z "$(find .lake/build/lib/lean/FivePointMonotone \
             \( -name B02 -o -name 'B02.olean*' -o -name 'B06.olean*' -o -name 'RZ6.olean*' \) -print -quit)"
           echo "Compiled B02 and RZ-6 certificate modules: 0."
@@ -85,7 +105,11 @@ jobs:
             tar -czf "$RUNNER_TEMP/conditional.tgz" \
               lean/FivePointMonotone/Solutions/Orders/B06/Conditional.olean* \
               lean/FivePointMonotone/Solutions/Main/M3/Conditional.olean* \
-              lean/FivePointMonotone/TaskStatements/Main.olean*
+              lean/FivePointMonotone/TaskStatements/Main.olean* \
+              lean/FivePointMonotone/TaskStatements/OrderCoverageIndex.olean*
+          elif [[ "$GROUP" == index ]]; then
+            tar -czf "$RUNNER_TEMP/conditional.tgz" \
+              lean/FivePointMonotone/Solutions/Orders/B06/Index.olean*
           else
             tar -czf "$RUNNER_TEMP/conditional.tgz" lean
           fi
@@ -117,7 +141,8 @@ jobs:
             FivePointMonotone/Solutions/Orders/B01.lean FivePointMonotone/Solutions/Orders/B01 \
             FivePointMonotone/Solutions/Orders/B02.lean \
             FivePointMonotone/Solutions/Orders/B02 \
-            ':(exclude)FivePointMonotone/Solutions/Orders/B02/Ordinary/FreeReuse.lean'
+            ':(exclude)FivePointMonotone/Solutions/Orders/B02/Ordinary/FreeReuse.lean' \
+            ':(exclude)FivePointMonotone/TaskStatements/OrderCoverageIndex.lean'
       - uses: actions/download-artifact@v4
         with:
           name: verified-b06
@@ -134,6 +159,10 @@ jobs:
         with:
           name: conditional-orders
           path: ${{ runner.temp }}/conditions
+      - uses: actions/download-artifact@v4
+        with:
+          name: conditional-index
+          path: ${{ runner.temp }}/index
       - name: Reuse B02 and verify the closed declarations
         run: |
           mkdir -p .lake/build/lib
@@ -142,6 +171,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/verified/verified-b06.tgz" -C .lake/build/lib \
             --exclude='lean/FivePointMonotone/Solutions/Orders/B06.*'
           tar -xzf "$RUNNER_TEMP/conditions/conditional.tgz" -C .lake/build/lib
+          tar -xzf "$RUNNER_TEMP/index/conditional.tgz" -C .lake/build/lib
           test -s .lake/build/lib/lean/FivePointMonotone/Solutions/Orders/B02.olean
           test -s .lake/build/lib/lean/FivePointMonotone/TaskStatements/Main.olean
           for module in Orders/B06 Main/M3; do
@@ -159,6 +189,7 @@ jobs:
           lake env lean "$RUNNER_TEMP/Closed.lean"
 
   closed-riesz:
+    if: github.ref == 'refs/heads/verify/dlc-conditional-modules'
     name: Assemble closed RZ-8 with only the RZ-6 certificate
     needs: conditional
     runs-on: ubuntu-latest

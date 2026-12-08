@@ -1694,16 +1694,18 @@
       "claimUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/59#issuecomment-7466562169",
       "conditional": {
         "solutionModule": "FivePointMonotone.Solutions.Orders.B06.Conditional",
-        "delivery": "FivePointMonotone.Solutions.Orders.b06_conditional",
+        "delivery": "FivePointMonotone.Solutions.Orders.b06_of_index",
         "requires": [
           "B01",
           "B02"
         ],
         "premises": [
+          "FivePointMonotone.OrderCertificate.CandidateClaimsComplete",
           "FivePointMonotone.OrderCertificate.EnumerationComplete",
           "FivePointMonotone.OrderCertificate.AllBatchesAccepted"
         ],
         "modules": [
+          "FivePointMonotone.TaskStatements.OrderCoverageIndex",
           "FivePointMonotone.TaskStatements.Coverage",
           "FivePointMonotone.TaskStatements.Orders"
         ]
