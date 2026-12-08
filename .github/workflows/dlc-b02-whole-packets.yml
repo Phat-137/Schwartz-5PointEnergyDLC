@@ -1,0 +1,137 @@
+name: DLC B02 whole packet comparison
+
+on:
+  push:
+    branches: [verify/dlc-b02-full-packets]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dlc-whole-packets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    name: Packet ${{ matrix.packet }} (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        packet: ["04", "09"]
+        variant: [original, candidate]
+    env:
+      LEAN_NUM_THREADS: 1
+      PACKET: ${{ matrix.packet }}
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+      - name: Check fixed inputs and archived dependencies
+        run: |
+          python3 scripts/verify_task.py --input-integrity
+          git diff --exit-code 714eae251a0c8c0ec3b5c3f2e353ca1c483630ec -- \
+            lean-toolchain lake-manifest.json lakefile.toml Bench FivePointMonotone Tasks
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-b06
+          github-token: ${{ github.token }}
+          run-id: 47847637613
+          path: ${{ runner.temp }}/base
+      - name: Replay and audit the entire packet
+        shell: bash
+        run: |
+          set -o pipefail
+          nproc
+          lscpu | sed -n "/Model name:/p"
+          mkdir -p .lake/build/lib
+          tar -xzf "$RUNNER_TEMP/base/verified-b06.tgz" -C .lake/build/lib
+          python3 -u scripts/benchmark_b02_packets.py --packet "$PACKET" --variant "$VARIANT" \
+            | tee "$RUNNER_TEMP/timing.txt"
+      - name: Bundle only the rebuilt packet
+        run: |
+          cd .lake/build/lib
+          base=lean/FivePointMonotone/Solutions/Orders/B02
+          tar -czf "$RUNNER_TEMP/packet.tgz" \
+            "$base"/Plain/Batch"$PACKET".olean* \
+            "$base"/Complete/P"$PACKET"G*.olean* \
+            "$base"/Complete/P"$PACKET".olean*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packet-${{ matrix.variant }}-${{ matrix.packet }}
+          path: |
+            ${{ runner.temp }}/packet.tgz
+            ${{ runner.temp }}/timing.txt
+
+  assemble:
+    name: Audit original B02 and B06 types (${{ matrix.variant }})
+    needs: replay
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [original, candidate]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-b06
+          github-token: ${{ github.token }}
+          run-id: 47847637613
+          path: ${{ runner.temp }}/base
+      - uses: actions/download-artifact@v4
+        with:
+          name: conditional-orders
+          github-token: ${{ github.token }}
+          run-id: 48086774711
+          path: ${{ runner.temp }}/coverage/conditional-orders
+      - uses: actions/download-artifact@v4
+        with:
+          name: conditional-index
+          github-token: ${{ github.token }}
+          run-id: 48086774711
+          path: ${{ runner.temp }}/coverage/conditional-index
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packet-${{ matrix.variant }}-*
+          path: ${{ runner.temp }}/packets
+      - name: Assemble fourteen packet proofs and verify exact coverage
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          python3 scripts/verify_task.py --input-integrity
+          mkdir -p .lake/build/lib
+          tar -xzf "$RUNNER_TEMP/base/verified-b06.tgz" -C .lake/build/lib \
+            --exclude='lean/FivePointMonotone/Solutions/Orders/B06.*'
+          for group in orders index; do
+            tar -xzf "$RUNNER_TEMP/coverage/conditional-$group/conditional.tgz" -C .lake/build/lib
+          done
+          for packet in 04 09; do
+            tar -xzf "$RUNNER_TEMP/packets/packet-$VARIANT-$packet/packet.tgz" -C .lake/build/lib
+          done
+          for module in B02/Complete/All B02 B06; do
+            path="FivePointMonotone/Solutions/Orders/$module"
+            lake env lean -o ".lake/build/lib/lean/$path.olean" "$path.lean"
+          done
+          cat > "$RUNNER_TEMP/WholeAudit.lean" <<'LEAN'
+          import FivePointMonotone.Solutions.Orders.B06
+          import FivePointMonotone.Verification.TaskAudit
+          #audit_task FivePointMonotone.Solutions.Orders.b02 : FivePointMonotone.OrderCertificate.AllBatchesAccepted
+          #audit_task FivePointMonotone.Solutions.Orders.b06 : FivePointMonotone.OrderCertificate.CoverageComplete
+          #print axioms FivePointMonotone.Solutions.Orders.b02
+          #print axioms FivePointMonotone.Solutions.Orders.b06
+          LEAN
+          lake env lean "$RUNNER_TEMP/WholeAudit.lean"
