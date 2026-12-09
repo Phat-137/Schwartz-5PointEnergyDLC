@@ -1931,7 +1931,7 @@
         "N02",
         "N03"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N04.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N04",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n04",
@@ -1967,14 +1967,12 @@
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Phases",
       "card": "Tasks/PhaseDiagram/N06.md",
       "deps": [],
-      "status": "claimed",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N06.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N06",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n06",
       "issue": 139,
-      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139",
-      "claimedBy": "hermione-evans",
-      "claimUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139#issuecomment-7555276914"
+      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139"
     },
     {
       "id": "N07",
@@ -2041,7 +2039,7 @@
         "N06",
         "N09"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N10.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N10",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n10",
@@ -2100,7 +2098,7 @@
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Phases",
       "card": "Tasks/PhaseDiagram/N13T.md",
       "deps": [],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N13T.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N13T",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n13t",
@@ -2124,14 +2122,12 @@
         "N12",
         "N13T"
       ],
-      "status": "claimed",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N13.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N13",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n13",
       "issue": 147,
-      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147",
-      "claimedBy": "hermione-evans",
-      "claimUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147#issuecomment-7555300147"
+      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147"
     },
     {
       "id": "N14",

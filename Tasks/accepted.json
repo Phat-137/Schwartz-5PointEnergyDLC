@@ -67,5 +67,10 @@
   "N11": "FivePointMonotone.Solutions.PhaseDiagram.N.n11",
   "N12": "FivePointMonotone.Solutions.PhaseDiagram.N.n12",
   "PD-A14": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a14",
-  "N03": "FivePointMonotone.Solutions.PhaseDiagram.N.n03"
+  "N03": "FivePointMonotone.Solutions.PhaseDiagram.N.n03",
+  "N06": "FivePointMonotone.Solutions.PhaseDiagram.N.n06",
+  "N13": "FivePointMonotone.Solutions.PhaseDiagram.N.n13",
+  "N13T": "FivePointMonotone.Solutions.PhaseDiagram.N.n13t",
+  "N04": "FivePointMonotone.Solutions.PhaseDiagram.N.n04",
+  "N10": "FivePointMonotone.Solutions.PhaseDiagram.N.n10"
 }

@@ -87,7 +87,7 @@ s_\ast\approx 0.15096,\qquad s_\dagger\approx 0.14367.
 
 **主定理众包已结束。** 63 项分类任务均已通过 Lean 验收。 [主定理任务记录](TASKS.md)
 
-**相图研究众包开放认领。** 相图扩展共 55 项，已验收 12 项，剩余 43 项。 [相图任务清单](docs/phase-diagram/任务与依赖.md) · [公开进度页](https://phat-137.github.io/Schwartz-5PointEnergyDLC/)
+**相图研究众包开放认领。** 相图扩展共 55 项，已验收 17 项，剩余 38 项。 [相图任务清单](docs/phase-diagram/任务与依赖.md) · [公开进度页](https://phat-137.github.io/Schwartz-5PointEnergyDLC/)
 
 1. 从任务清单打开对应 Issue，查看认领留言和相关 PR。任务空闲时，按下方模板留言登记。最早仍有效的登记优先，登记后即可开工。 [相图任务清单](docs/phase-diagram/任务与依赖.md)
 2. 按任务卡的固定 Lean 命题实现，从当前 `main` 开始工作。直接依赖以命题参数列出，各任务独立验收。认领数值任务时，先读形式化指南里的选参、证书压缩策略和复核方法，再用随仓库提供的数据。 [相图实现指南](docs/phase-diagram/README.md) · [数值参考与复核](docs/phase-diagram/数值参考.md)

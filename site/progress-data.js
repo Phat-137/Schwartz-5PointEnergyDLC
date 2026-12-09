@@ -1,5 +1,5 @@
 window.MONOTONE_PROGRESS = {
-  "stamp": "2026-12-09T23:15+08:00",
+  "stamp": "2026-12-09T23:26+08:00",
   "groups": [
     {
       "id": "F",
@@ -1075,7 +1075,7 @@ window.MONOTONE_PROGRESS = {
         "N02",
         "N03"
       ],
-      "status": "statement",
+      "status": "complete",
       "issue": 137,
       "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/137"
     },
@@ -1105,11 +1105,9 @@ window.MONOTONE_PROGRESS = {
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Phases",
       "card": "Tasks/PhaseDiagram/N06.md",
       "deps": [],
-      "status": "claimed",
+      "status": "complete",
       "issue": 139,
-      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139",
-      "claimedBy": "hermione-evans",
-      "claimUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139#issuecomment-7555276914"
+      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139"
     },
     {
       "id": "N07",
@@ -1167,7 +1165,7 @@ window.MONOTONE_PROGRESS = {
         "N06",
         "N09"
       ],
-      "status": "statement",
+      "status": "complete",
       "issue": 143,
       "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/143"
     },
@@ -1217,7 +1215,7 @@ window.MONOTONE_PROGRESS = {
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Phases",
       "card": "Tasks/PhaseDiagram/N13T.md",
       "deps": [],
-      "status": "statement",
+      "status": "complete",
       "issue": 146,
       "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/146"
     },
@@ -1238,11 +1236,9 @@ window.MONOTONE_PROGRESS = {
         "N12",
         "N13T"
       ],
-      "status": "claimed",
+      "status": "complete",
       "issue": 147,
-      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147",
-      "claimedBy": "hermione-evans",
-      "claimUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147#issuecomment-7555300147"
+      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147"
     },
     {
       "id": "N14",
@@ -1947,7 +1943,7 @@ window.MONOTONE_PROGRESS = {
     },
     {
       "login": "hermione-evans",
-      "leanLines": 1235,
+      "leanLines": 5280,
       "isHost": false,
       "profileUrl": "https://github.com/hermione-evans",
       "avatarUrl": "https://avatars.githubusercontent.com/u/28975019?v=4"
