@@ -770,9 +770,15 @@
       "conditional": {
         "solutionModule": "FivePointMonotone.Solutions.Riesz.RZ8.Conditional",
         "delivery": "FivePointMonotone.Solutions.Riesz.rz8_conditional",
-        "requires": ["RZ-6"],
-        "premises": ["FivePointMonotone.Riesz.CriticalBernsteinPositive"],
-        "modules": ["FivePointMonotone.TaskStatements.Riesz"]
+        "requires": [
+          "RZ-6"
+        ],
+        "premises": [
+          "FivePointMonotone.Riesz.CriticalBernsteinPositive"
+        ],
+        "modules": [
+          "FivePointMonotone.TaskStatements.Riesz"
+        ]
       }
     },
     {
@@ -1872,7 +1878,7 @@
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Phases",
       "card": "Tasks/PhaseDiagram/N01.md",
       "deps": [],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N01.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N01",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n01",
@@ -1890,7 +1896,7 @@
         "F-9",
         "F-10"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N02.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N02",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n02",
@@ -1907,7 +1913,7 @@
       "deps": [
         "N02"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N03.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N03",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n03",
@@ -1946,7 +1952,7 @@
         "N04",
         "M-2"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N05.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N05",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n05",
@@ -1961,12 +1967,14 @@
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Phases",
       "card": "Tasks/PhaseDiagram/N06.md",
       "deps": [],
-      "status": "statement",
+      "status": "claimed",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N06.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N06",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n06",
       "issue": 139,
-      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139"
+      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139",
+      "claimedBy": "hermione-evans",
+      "claimUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/139#issuecomment-7555276914"
     },
     {
       "id": "N07",
@@ -2053,7 +2061,7 @@
         "N09",
         "N10"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N11.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N11",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n11",
@@ -2077,7 +2085,7 @@
         "N11",
         "M-2"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N12.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N12",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n12",
@@ -2116,12 +2124,14 @@
         "N12",
         "N13T"
       ],
-      "status": "statement",
+      "status": "claimed",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/N/N13.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.N.N13",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.N.n13",
       "issue": 147,
-      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147"
+      "issueUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147",
+      "claimedBy": "hermione-evans",
+      "claimUrl": "https://github.com/Phat-137/Schwartz-5PointEnergyDLC/issues/147#issuecomment-7555300147"
     },
     {
       "id": "N14",
@@ -2187,7 +2197,7 @@
         "F-1",
         "M-2"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/Domain/A01.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.Domain.A01",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a01",
@@ -2266,7 +2276,7 @@
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Domain",
       "card": "Tasks/PhaseDiagram/PD-A06.md",
       "deps": [],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/Domain/A06.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.Domain.A06",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a06",
@@ -2431,7 +2441,7 @@
         "PD-N01",
         "PD-N03"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/Domain/A14.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.Domain.A14",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a14",
@@ -2538,7 +2548,7 @@
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Domain",
       "card": "Tasks/PhaseDiagram/PD-A20.md",
       "deps": [],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/Domain/A20.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.Domain.A20",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a20",
@@ -2641,7 +2651,7 @@
       "module": "FivePointMonotone.TaskStatements.PhaseDiagram.Domain",
       "card": "Tasks/PhaseDiagram/PD-N02.md",
       "deps": [],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/Domain/N02.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.Domain.N02",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.Domain.n02",

@@ -56,5 +56,16 @@
   "B08": "FivePointMonotone.Solutions.Orders.b08",
   "RZ-17": "FivePointMonotone.Solutions.Riesz.rz17",
   "B01": "FivePointMonotone.Solutions.Orders.b01",
-  "RZ-9": "FivePointMonotone.Solutions.Riesz.rz9"
+  "RZ-9": "FivePointMonotone.Solutions.Riesz.rz9",
+  "N01": "FivePointMonotone.Solutions.PhaseDiagram.N.n01",
+  "N02": "FivePointMonotone.Solutions.PhaseDiagram.N.n02",
+  "PD-N02": "FivePointMonotone.Solutions.PhaseDiagram.Domain.n02",
+  "PD-A06": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a06",
+  "PD-A20": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a20",
+  "PD-A01": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a01",
+  "N05": "FivePointMonotone.Solutions.PhaseDiagram.N.n05",
+  "N11": "FivePointMonotone.Solutions.PhaseDiagram.N.n11",
+  "N12": "FivePointMonotone.Solutions.PhaseDiagram.N.n12",
+  "PD-A14": "FivePointMonotone.Solutions.PhaseDiagram.Domain.a14",
+  "N03": "FivePointMonotone.Solutions.PhaseDiagram.N.n03"
 }
