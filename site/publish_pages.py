@@ -1,6 +1,7 @@
 """Build a static dashboard with task and Lean links to the source repository."""
 
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -33,7 +34,6 @@ def main():
                 copy2(path, output / path.name)
     index = (SITE / "index.html").read_text(encoding="utf-8")
     index = re.sub(r'href="\.\./([^"]+)"', source_link, index)
-    (output / "index.html").write_text(index, encoding="utf-8")
 
     data = snapshot()
     for task in data["tasks"]:
@@ -41,10 +41,14 @@ def main():
             if not (ROOT / path).is_file():
                 raise ValueError(f"Missing public task link: {path}")
     data["sourceBase"] = source_base
-    (output / "progress-data.js").write_text(
-        "window.MONOTONE_PROGRESS = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n",
-        encoding="utf-8",
-    )
+    script = ("window.MONOTONE_PROGRESS = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n").encode("utf-8")
+    asset = f"progress-data.{sha256(script).hexdigest()[:16]}.js"
+    index, references = re.subn(r'src="progress-data\.js(?:\?[^"]*)?"', f'src="{asset}"', index)
+    if references != 1:
+        raise ValueError("Expected a single progress data script in the dashboard")
+    (output / asset).write_bytes(script)
+    (output / "progress-data.js").write_bytes(script)
+    (output / "index.html").write_text(index, encoding="utf-8")
 
 
 if __name__ == "__main__":
