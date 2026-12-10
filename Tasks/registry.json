@@ -2679,7 +2679,7 @@
       "deps": [
         "PD-N03"
       ],
-      "status": "statement",
+      "status": "complete",
       "solution": "FivePointMonotone/Solutions/PhaseDiagram/Domain/N04.lean",
       "solutionModule": "FivePointMonotone.Solutions.PhaseDiagram.Domain.N04",
       "delivery": "FivePointMonotone.Solutions.PhaseDiagram.Domain.n04",
