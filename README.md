@@ -158,8 +158,8 @@ python scripts/verify_task.py M-2 --closed
 
 1. 将本仓库 fork 到自己的 GitHub 账号。打开 fork 的 **Actions**，按页面提示启用工作流。
 2. 选择 **Independent DLC verification**，点击 **Run workflow**，选择 fork 的 `main`。`parallel_jobs` 默认是 `7`，可选 `1`、`2`、`4`、`7`、`14`，表示最多同时使用的证书包 Runner 数。工作流按手动触发时选定的提交构建。 [独立验证工作流](.github/workflows/dlc-independent-verification.yml) · [GitHub 手动运行指南](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
-3. 先核对证书字节和编译公共模块，再把 14 个包分派给独立 Runner。单个包在自己的 Runner 上顺序重放，使用一个 Lean 线程。汇总作业下载**本次运行**生成的产物，验证 B02、B06 和三个闭合主定理。独立验证依赖源码、仓库内的证书和 Mathlib 标准缓存。
-4. 运行完成后检查 **Verify packet 01** 至 **Verify packet 14**，以及 **Audit B02, B06, and the three closed theorems**。最终作业应记录五个声明的类型与传递公理均通过。若只有部分作业失败，可用 **Re-run failed jobs** 保留通过的作业产物。 [GitHub 重跑作业指南](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+3. 先核对证书字节和编译公共模块，再把 14 个包分派给独立 Runner。单个包在自己的 Runner 上顺序重放，使用一个 Lean 线程。汇总作业下载**本次运行**生成的产物，验证 B02、B06、三个分类定理和两个相图定理。独立验证依赖源码、仓库内的证书和 Mathlib 标准缓存。
+4. 运行完成后检查 **Verify packet 01** 至 **Verify packet 14**，以及 **Audit B02, B06, classification and phase-diagram theorems**。最终作业应记录七个声明的类型与传递公理均通过。若只有部分作业失败，可用 **Re-run failed jobs** 保留通过的作业产物。 [GitHub 重跑作业指南](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
 
 ### 耗时、内存和并行设置
 
