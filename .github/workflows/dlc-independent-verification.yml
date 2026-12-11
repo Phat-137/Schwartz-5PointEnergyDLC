@@ -106,7 +106,7 @@ jobs:
           path: ${{ runner.temp }}/packet.tgz
 
   audit:
-    name: Audit B02, B06, and the three closed theorems
+    name: Audit B02, B06, classification and phase-diagram theorems
     needs: packets
     runs-on: ubuntu-latest
     steps:
@@ -165,3 +165,15 @@ jobs:
           #audit_task FivePointMonotone.Solutions.Main.m2 : FivePointMonotone.Main.PositiveHalfLineClassification
           LEAN
           lake env lean "$RUNNER_TEMP/IndependentAudit.lean"
+      - name: Build phase-diagram proofs and audit both closed theorems
+        run: |
+          /usr/bin/time -v lake build +FivePointMonotone.Solutions.PhaseDiagram.Assembly
+          phase=FivePointMonotone/Solutions/PhaseDiagram/Main
+          /usr/bin/time -v lake env lean -o ".lake/build/lib/lean/$phase.olean" "$phase.lean"
+          cat > "$RUNNER_TEMP/PhaseDiagramAudit.lean" <<'LEAN'
+          import FivePointMonotone.Solutions.PhaseDiagram.Main
+          import FivePointMonotone.Verification.TaskAudit
+          #audit_task FivePointMonotone.Solutions.PhaseDiagram.arbitraryFinitePhases : FivePointMonotone.PhaseDiagram.Phases.MainResult
+          #audit_task FivePointMonotone.Solutions.PhaseDiagram.exactRealizableDomain : FivePointMonotone.PhaseDiagram.Domain.ExactRealizableDomain
+          LEAN
+          lake env lean "$RUNNER_TEMP/PhaseDiagramAudit.lean"

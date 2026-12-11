@@ -25,6 +25,12 @@ python site/build_progress.py
 
 前三条检查工具链和题面。交付 N01 后，第四条验收它的数学证明。其他任务以自己的编号替换 N01。最后一条更新本地进度快照。
 
+## 两个闭合定理
+
+[Lean 入口](../../FivePointMonotone/Solutions/PhaseDiagram/Main.lean)中的 `arbitraryFinitePhases` 证明任意有限相共存的主结论，`exactRealizableDomain` 证明精确可实现域。两个声明分别具有原题面中的 `Phases.MainResult` 和 `Domain.ExactRealizableDomain` 类型，均直接接入已验收的分类定理 `m2`。
+
+GitHub Actions 的 [Independent DLC verification](../../.github/workflows/dlc-independent-verification.yml) 从源码编译定理及其依赖，并核对这两个声明的完整类型与传递公理。
+
 ## 数值验证
 
 任意有限相共存使用统一解析尺度估计，有限数值搜索集中在可行域结果。可行域的根包围、符号、有限区间比较与面积包围各以数学命题登记。搜索参数、区间细分、泰勒展开和证书数据列在实现指南与数值参考资料中，Lean 检查结论所需的见证。两个删除区域结论的数值任务单独登记。 [数值预研](数值参考.md)
