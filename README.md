@@ -55,6 +55,8 @@ E_V(x_0,\ldots,x_4)=\sum_{0\le i\lt j\le4}V(r_{ij}^2).
 
 M-2 把正半轴非恒定完全单调势的五点极小构型归约到有序两深度族。相图扩展以这一定理为基础，研究同一种势可以产生多少种极小构型，以及随势变化，哪些深度参数可以实现为极小构型。
 
+两个相图主定理均已通过 Lean 完整验收。55 项相图任务全部完成。 [Lean 证明](FivePointMonotone/Solutions/PhaseDiagram/Main.lean) · [最终验收日志](https://github.com/Phat-137/Schwartz-5PointEnergyDLC/actions/runs/48718314095/job/149788018952)
+
 ### 任意有限相共存
 
 对每个固定势，全局极小构型的全等类非空且有限。反过来，对任意正整数 $k$，都能构造平方弦长变量上的有限个正权衰减指数之和，使极小构型恰有 $k$ 个全等类。论文还证明，可以在给定的分离参数矩形内联合指定这些构型。在共存权重附近，要求指定的 $j$ 相共同最低给出 $j-1$ 个独立等能条件，其余相须具有严格更高的能量。 [多相共存论文](docs/phase-diagram/papers/N相论文_统一尺度简化与Lean拆解.md) · [形式化指南](docs/phase-diagram/N相形式化指南.md)

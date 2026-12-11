@@ -1,6 +1,6 @@
 # 众包任务索引
 
-**相图后续**　任意有限相共存与精确可实现域分别登记。共 55 项，均已验收。 [相图任务清单、依赖和认领入口](docs/phase-diagram/任务与依赖.md)
+**相图后续**　55 项相图任务均已验收。任意有限相共存与精确可实现域的闭合定理已合并并通过完整验收。 [最终合并](https://github.com/Phat-137/Schwartz-5PointEnergyDLC/pull/244) · [最终验收日志](https://github.com/Phat-137/Schwartz-5PointEnergyDLC/actions/runs/48718314095/job/149788018952) · [相图任务清单与依赖](docs/phase-diagram/任务与依赖.md)
 
 自包含说明的 **78 个编号证明节**对应 **63 张任务卡**。B02 统一认领，内部沿用 14 个数据重放批次。
 
