@@ -81,9 +81,11 @@ s_\ast\approx 0.15096,\qquad s_\dagger\approx 0.14367.
 
 边界函数 $A(b)$ 由 Gaussian 势的等能方程和固定乘积驻点方程确定。[可实现域论文](docs/phase-diagram/papers/可行域边界论文_重写与Lean拆解.md) · [形式化指南](docs/phase-diagram/可行域形式化指南.md)
 
-![五点极小构型的可实现域，右图放大正四棱锥在对角线上额外可实现的线段](docs/assets/five-point-realizable-domain.png)
+[![五点极小构型的可实现域、对角线放大图与能量竞争](docs/assets/five-point-realizable-domain.svg)](https://raw.githubusercontent.com/Phat-137/Schwartz-5PointEnergyDLC/main/docs/assets/five-point-realizable-domain.svg)
 
-**可实现域的形状有一处特别之处。** 不等深区域在对角线上的闭包只延伸到 $(s_\dagger,s_\dagger)$，正四棱锥却还能沿对角线继续延伸到 $(s_\ast,s_\ast)$。右图放大的正是这段额外可实现的线段。
+[中文大图（SVG）](https://raw.githubusercontent.com/Phat-137/Schwartz-5PointEnergyDLC/main/docs/assets/five-point-realizable-domain.svg) · [View in English (SVG)](https://raw.githubusercontent.com/Phat-137/Schwartz-5PointEnergyDLC/main/docs/assets/five-point-realizable-domain.en.svg)
+
+**可实现域的形状有一处特别之处。** 不等深区域在对角线上的闭包只延伸到 $(s_\dagger,s_\dagger)$，正四棱锥却还能沿对角线继续延伸到 $(s_\ast,s_\ast)$。左下图用橙色标出这段线段，右图展示对称性破缺与三角双锥的能量竞争。
 
 ## 认领与实现
 
